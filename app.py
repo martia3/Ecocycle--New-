@@ -26,15 +26,8 @@ encyclopedia = {
 history_data = []
 
 def call_gemini_api(prompt, image_data=None):
-    """
-    این تابع از یک واسطه (Proxy) استفاده می‌کند تا بدون نیاز به VPN در سیستم شما، 
-    به گوگل متصل شود.
-    """
-    # استفاده از یک سرویس واسطه برای دور زدن فیلترینگ
-    # این آدرس یک نمونه از پروکسی‌های عمومی است.
     proxy_url = "https://api.allorigins.win/raw?url="
     target_url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key={API_KEY}"
-    
     full_url = proxy_url + target_url
 
     headers = {'Content-Type': 'application/json'}
@@ -56,13 +49,18 @@ def call_gemini_api(prompt, image_data=None):
         }
 
     try:
-        # ارسال درخواست به واسطه (Proxy)
         response = requests.post(full_url, headers=headers, json=payload, timeout=30)
         
         if response.status_code == 200:
             res_json = response.json()
-            # در برخی واسطه‌ها ساختار JSON ممکن است کمی متفاوت باشد، اما این استاندارد است
-            return res_json['candidates'][0]['content']['parts'][0]['text']
+            
+            # --- بخش اصلاح شده برای جلوگیری از خطای candidates ---
+            try:
+                return res_json['candidates'][0]['content']['parts'][0]['text']
+            except (KeyError, IndexError):
+                return f"⚠️ پاسخ گوگل دریافت شد اما ساختار آن درست نبود. پاسخ خام: {str(res_json)[:100]}..."
+            # --------------------------------------------------
+            
         else:
             return f"خطای سرویس واسطه: {response.status_code} - {response.text}"
     except Exception as e:
@@ -80,8 +78,9 @@ def chat():
         return jsonify({"error": "پیام خالی است"}), 400
     
     answer = call_gemini_api(user_msg)
+    # اگر پاسخ شامل کلمه خطا بود، به جای کرش کردن، همان خطا را به کاربر نشان بده
     if "خطا" in answer:
-        return jsonify({"answer": answer}), 500
+        return jsonify({"answer": answer})
         
     history_data.append({"user": user_msg, "bot": answer, "time": datetime.now().strftime("%H:%M")})
     return jsonify({"answer": answer})
@@ -98,7 +97,7 @@ def analyze():
     answer = call_gemini_api(prompt, img_bytes)
     
     if "خطا" in answer:
-        return jsonify({"answer": answer}), 500
+        return jsonify({"answer": answer})
 
     history_data.append({"user": "📷 تحلیل تصویر", "bot": answer, "time": datetime.now().strftime("%H:%M")})
     return jsonify({"answer": answer})
