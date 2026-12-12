@@ -2,13 +2,12 @@ import os
 from flask import Flask, render_template, request, jsonify
 import google.generativeai as genai
 
-app = Flask(__name__)
+app = Flask(____name__)
 
 # ۱. تنظیم کلید از محیط رندر
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
-# ۲. تابع هوشمند برای پیدا کردن مدل مخصوص متن
 def get_text_model():
     try:
         available_models = genai.list_models()
@@ -19,18 +18,16 @@ def get_text_model():
                 return m.name
     except Exception as e:
         print(f"Error searching models: {e}")
-    
     return 'gemini-1.5-flash'
 
-# انتخاب مدل با یک دستورالعمل سیستمی (System Instruction) برای جلوگیری از تفکر بلندمدت
 model_name = get_text_model()
 
-# اینجا به مدل شخصیت و قانون می‌دهیم که فقط پاسخ نهایی را بفرستد
+# دستور سیستمی را هم بسیار محکم‌تر کردیم
 system_instruction = (
-    "You are a helpful assistant for the FecoCycle project. "
-    "Always reply directly with the final response. "
-    "Never output your internal thinking steps, chain of thought, intent analysis, or markdown breakdown. "
-    "Just give the clean final answer in the user's language."
+    "CRITICAL RULE: You are a direct-response engine. "
+    "NEVER include thoughts, analysis, 'User says', or any formatting like '*' or 'Role:'. "
+    "OUTPUT ONLY THE FINAL CONVERSATIONAL RESPONSE. "
+    "If the user says hello, JUST say hello back. No extra text."
 )
 
 model = genai.GenerativeModel(
@@ -49,8 +46,17 @@ def chat():
         return jsonify({"error": "No message provided"}), 400
     
     try:
-        response = model.generate_content(user_message)
-        return jsonify({"reply": response.text})
+        # --- تغییر اصلی اینجاست ---
+        # ما یک دستور "مجبورکننده" به انتهای پیام کاربر اضافه می‌کنیم
+        forced_instruction = "\n\n(IMPORTANT: Respond ONLY with the final answer. Do not show your thinking process or any labels like 'Role' or 'User says'.)"
+        full_prompt = user_message + forced_instruction
+        
+        response = model.generate_content(full_prompt)
+        
+        # پاکسازی نهایی: اگر مدل هنوز اشتباهاً ستاره یا عبارت خاصی آورد، حذفش می‌کنیم
+        clean_reply = response.text.replace("* User says:", "").replace("* Role:", "").strip()
+        
+        return jsonify({"reply": clean_reply})
     except Exception as e:
         return jsonify({"error": str(e)}), 500
 
