@@ -13,8 +13,8 @@ if GEMINI_API_KEY:
 else:
     print("Error: GEMINI_API_KEY not found! Make sure to set it in Render settings.")
 
-# ۳. تعریف مدل
-model = genai.GenerativeModel('gemini-1.5-flash')
+# ۳. تعریف مدلmodel = genai.GenerativeModel('gemini-pro')
+model = genai.GenerativeModel('gemini-pro')
 
 @app.route('/')
 def index():
