@@ -2,12 +2,17 @@ import os
 from flask import Flask, render_template, request, jsonify
 import google.generativeai as genai
 
-app = Flask(____name__)
+app = Flask(__name__)
 
 # ۱. تنظیم کلید از محیط رندر
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-genai.configure(api_key=GEMINI_API_KEY)
 
+if not GEMINI_API_KEY:
+    print("ERROR: GEMINI_API_KEY is not set in Render Environment Variables!")
+else:
+    genai.configure(api_key=GEMINI_API_KEY)
+
+# ۲. تابع انتخاب مدل
 def get_text_model():
     try:
         available_models = genai.list_models()
@@ -17,23 +22,24 @@ def get_text_model():
                     continue
                 return m.name
     except Exception as e:
-        print(f"Error searching models: {e}")
+        print(f"Model search error: {e}")
     return 'gemini-1.5-flash'
 
 model_name = get_text_model()
 
-# دستور سیستمی را هم بسیار محکم‌تر کردیم
+# دستور سیستمی محکم برای جلوگیری از تفکر
 system_instruction = (
-    "CRITICAL RULE: You are a direct-response engine. "
-    "NEVER include thoughts, analysis, 'User says', or any formatting like '*' or 'Role:'. "
-    "OUTPUT ONLY THE FINAL CONVERSATIONAL RESPONSE. "
-    "If the user says hello, JUST say hello back. No extra text."
+    "Respond ONLY with the final answer. "
+    "Do not show thinking, analysis, or any labels like 'Role:' or 'User:'."
 )
 
-model = genai.GenerativeModel(
-    model_name=model_name,
-    system_instruction=system_instruction
-)
+try:
+    model = genai.GenerativeModel(
+        model_name=model_name,
+        system_instruction=system_instruction
+    )
+except Exception as e:
+    print(f"Model initialization error: {e}")
 
 @app.route('/')
 def index():
@@ -41,23 +47,28 @@ def index():
 
 @app.route('/chat', methods=['POST'])
 def chat():
-    user_message = request.json.get("message")
-    if not user_message:
-        return jsonify({"error": "No message provided"}), 400
-    
     try:
-        # --- تغییر اصلی اینجاست ---
-        # ما یک دستور "مجبورکننده" به انتهای پیام کاربر اضافه می‌کنیم
-        forced_instruction = "\n\n(IMPORTANT: Respond ONLY with the final answer. Do not show your thinking process or any labels like 'Role' or 'User says'.)"
-        full_prompt = user_message + forced_instruction
+        data = request.get_json()
+        user_message = data.get("message")
         
-        response = model.generate_content(full_prompt)
+        if not user_message:
+            return jsonify({"error": "No message"}), 400
+
+        # اضافه کردن دستور اجباری به انتهای پیام کاربر
+        forced_prompt = f"{user_message}\n\n(IMPORTANT: Reply only with the final text. No thinking steps.)"
         
-        # پاکسازی نهایی: اگر مدل هنوز اشتباهاً ستاره یا عبارت خاصی آورد، حذفش می‌کنیم
-        clean_reply = response.text.replace("* User says:", "").replace("* Role:", "").strip()
-        
-        return jsonify({"reply": clean_reply})
+        response = model.generate_content(forced_prompt)
+        reply_text = response.text.strip()
+
+        # پاکسازی احتیاطی برای حذف احتمالی کاراکترهای اضافی
+        bad_phrases = ["* User says:", "* Role:", "Thinking:", "Analysis:"]
+        for phrase in bad_phrases:
+            reply_text = reply_text.replace(phrase, "")
+
+        return jsonify({"reply": reply_text.strip()})
+
     except Exception as e:
+        print(f"Chat error: {e}")
         return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
