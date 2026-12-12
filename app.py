@@ -4,12 +4,17 @@ import google.generativeai as genai
 
 app = Flask(__name__)
 
-# تنظیم کردن کلید گوگل از Environment Variables (که در Render ست کردی)
+# ۱. گرفتن کلید امنیتی از تنظیمات رندر (امن و حرفه‌ای)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-genai.configure(api_key=GEMINI_API_KEY)
 
-# تنظیم مدل
-   model = genai.GenerativeModel('gemini-1.5-flash-latest')
+# ۲. تنظیم کردن گوگل با آن کلید
+if GEMINI_API_KEY:
+    genai.configure(api_key=GEMINI_API_KEY)
+else:
+    print("Error: GEMINI_API_KEY not found! Make sure to set it in Render settings.")
+
+# ۳. تعریف مدل
+model = genai.GenerativeModel('gemini-1.5-flash')
 
 @app.route('/')
 def index():
@@ -17,17 +22,15 @@ def index():
 
 @app.route('/chat', methods=['POST'])
 def chat():
-    user_message = request.json.get('message')
-    
+    user_message = request.json.get("message")
     if not user_message:
-        return jsonify({"error": "Message is empty"}), 400
-
+        return jsonify({"error": "No message provided"}), 400
+    
     try:
-        # ارسال پیام به گوگل
+        # ارسال پیام به هوش مصنوعی
         response = model.generate_content(user_message)
         return jsonify({"reply": response.text})
     except Exception as e:
-        print(f"Error: {e}")
         return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
