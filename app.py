@@ -8,8 +8,8 @@ app = Flask(__name__)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
-# انتخاب مدل (بدون دستور سیستمی پیچیده که باعث گیج شدن مدل شود)
-model = genai.GenerativeModel('gemini-1.5-flash')
+# ۲. استفاده از مدل پایدار gemini-pro که مشکل 404 ندارد
+model = genai.GenerativeModel('gemini-pro')
 
 @app.route('/')
 def index():
@@ -24,27 +24,20 @@ def chat():
         if not user_message:
             return jsonify({"error": "No message"}), 400
 
-        # --- ترفند نهایی برای حذف اضافه کاری‌ها ---
-        # ما پیام کاربر را داخل یک قالب قرار می‌دهیم که مدل متوجه شود فقط جواب را می‌خواهیم
+        # ترفند برای حذف اضافه کاری‌ها در مدل gemini-pro
         wrapped_prompt = (
-            f"Strict Instruction: You are a text-only machine. "
-            f"Do NOT explain yourself. Do NOT show thinking. "
-            f"Do NOT use markdown bullets like '*' for roles. "
-            f"Just output the final conversational response to the following input.\n\n"
-            f"User Input: {user_message}\n\n"
-            f"Final Response (ONLY):"
+            f"Respond directly to this message. "
+            f"Do NOT include any thinking, reasoning, or labels. "
+            f"Just the answer.\n\n"
+            f"User: {user_message}\n"
+            f"Response:"
         )
 
         response = model.generate_content(wrapped_prompt)
         reply_text = response.text.strip()
 
-        # پاکسازی نهایی (اگر مدل باز هم لجبازی کرد)
-        # حذف هر چیزی که بعد از "Final Response:" یا شبیه به آن آمده باشد
-        if "Final Response:" in reply_text:
-            reply_text = reply_text.split("Final Response:")[-1].strip()
-        
-        # حذف ستاره‌ها و علامت‌های اضافی که مدل‌ها معمولاً در تفکرشان استفاده می‌کنند
-        for char in ["*", "#", "-", ">"]:
+        # پاکسازی نهایی
+        for char in ["*", "#", "-", ">", "Response:", "User:"]:
             reply_text = reply_text.replace(char, "")
 
         return jsonify({"reply": reply_text.strip()})
