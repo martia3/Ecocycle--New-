@@ -4,42 +4,12 @@ import google.generativeai as genai
 
 app = Flask(__name__)
 
-# ۱. تنظیم کلید از محیط رندر
+# ۱. تنظیم کلید
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+genai.configure(api_key=GEMINI_API_KEY)
 
-if not GEMINI_API_KEY:
-    print("ERROR: GEMINI_API_KEY is not set in Render Environment Variables!")
-else:
-    genai.configure(api_key=GEMINI_API_KEY)
-
-# ۲. تابع انتخاب مدل
-def get_text_model():
-    try:
-        available_models = genai.list_models()
-        for m in available_models:
-            if 'generateContent' in m.supported_generation_methods:
-                if 'tts' in m.name.lower():
-                    continue
-                return m.name
-    except Exception as e:
-        print(f"Model search error: {e}")
-    return 'gemini-1.5-flash'
-
-model_name = get_text_model()
-
-# دستور سیستمی محکم برای جلوگیری از تفکر
-system_instruction = (
-    "Respond ONLY with the final answer. "
-    "Do not show thinking, analysis, or any labels like 'Role:' or 'User:'."
-)
-
-try:
-    model = genai.GenerativeModel(
-        model_name=model_name,
-        system_instruction=system_instruction
-    )
-except Exception as e:
-    print(f"Model initialization error: {e}")
+# انتخاب مدل (بدون دستور سیستمی پیچیده که باعث گیج شدن مدل شود)
+model = genai.GenerativeModel('gemini-1.5-flash')
 
 @app.route('/')
 def index():
@@ -54,21 +24,33 @@ def chat():
         if not user_message:
             return jsonify({"error": "No message"}), 400
 
-        # اضافه کردن دستور اجباری به انتهای پیام کاربر
-        forced_prompt = f"{user_message}\n\n(IMPORTANT: Reply only with the final text. No thinking steps.)"
-        
-        response = model.generate_content(forced_prompt)
+        # --- ترفند نهایی برای حذف اضافه کاری‌ها ---
+        # ما پیام کاربر را داخل یک قالب قرار می‌دهیم که مدل متوجه شود فقط جواب را می‌خواهیم
+        wrapped_prompt = (
+            f"Strict Instruction: You are a text-only machine. "
+            f"Do NOT explain yourself. Do NOT show thinking. "
+            f"Do NOT use markdown bullets like '*' for roles. "
+            f"Just output the final conversational response to the following input.\n\n"
+            f"User Input: {user_message}\n\n"
+            f"Final Response (ONLY):"
+        )
+
+        response = model.generate_content(wrapped_prompt)
         reply_text = response.text.strip()
 
-        # پاکسازی احتیاطی برای حذف احتمالی کاراکترهای اضافی
-        bad_phrases = ["* User says:", "* Role:", "Thinking:", "Analysis:"]
-        for phrase in bad_phrases:
-            reply_text = reply_text.replace(phrase, "")
+        # پاکسازی نهایی (اگر مدل باز هم لجبازی کرد)
+        # حذف هر چیزی که بعد از "Final Response:" یا شبیه به آن آمده باشد
+        if "Final Response:" in reply_text:
+            reply_text = reply_text.split("Final Response:")[-1].strip()
+        
+        # حذف ستاره‌ها و علامت‌های اضافی که مدل‌ها معمولاً در تفکرشان استفاده می‌کنند
+        for char in ["*", "#", "-", ">"]:
+            reply_text = reply_text.replace(char, "")
 
         return jsonify({"reply": reply_text.strip()})
 
     except Exception as e:
-        print(f"Chat error: {e}")
+        print(f"Error: {e}")
         return jsonify({"error": str(e)}), 500
 
 if __name__ == '__main__':
