@@ -1,6 +1,2 @@
 flask
-requests
-python-dotenv
-gunicorn
-gtts
-requests
+google-generativeai
