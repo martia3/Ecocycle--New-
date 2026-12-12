@@ -8,23 +8,24 @@ app = Flask(__name__)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
-# ۲. تابع هوشمند برای پیدا کردن اولین مدل در دسترس
+# ۲. تابع فوق‌هوشمند برای پیدا کردن مدل متنی خالص
 def get_best_available_model():
     try:
-        # لیست کردن تمام مدل‌های موجود در اکانت تو
         available_models = genai.list_models()
         for m in available_models:
-            # پیدا کردن مدلی که قابلیت تولید محتوا (generateContent) دارد
+            # شرط اول: قابلیت تولید محتوا داشته باشد
+            # شرط دوم: اسمش شامل tts یا audio نباشد (برای جلوگیری از خطای ۴۰۰)
             if 'generateContent' in m.supported_generation_methods:
-                print(f"Found working model: {m.name}")
-                return m.name
+                if 'tts' not in m.name.lower() and 'audio' not in m.name.lower():
+                    print(f"SUCCESS! Found text model: {m.name}")
+                    return m.name
+        
     except Exception as e:
         print(f"Error finding model: {e}")
     
-    # اگر هیچ‌کدام پیدا نشد، یک مدل پیش‌فرض (احتیاطی)
-    return 'gemini-pro'
+    return 'gemini-pro' # یک مدل امن برای حالت خطا
 
-# پیدا کردن مدل به صورت خودکار هنگام شروع برنامه
+# پیدا کردن مدل
 MODEL_NAME = get_best_available_model()
 model = genai.GenerativeModel(MODEL_NAME)
 
@@ -43,7 +44,8 @@ def chat():
 
         # دستور برای حذف اضافه کاری‌ها
         wrapped_prompt = (
-            f"Reply ONLY with the final answer. No thinking, no analysis, no labels.\n\n"
+            f"Respond ONLY with the final text answer. "
+            f"No thinking, no explanation, no labels.\n\n"
             f"User: {user_message}\n"
             f"Answer:"
         )
