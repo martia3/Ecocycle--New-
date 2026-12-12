@@ -8,26 +8,35 @@ app = Flask(__name__)
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
-# ۲. تابع هوشمند برای پیدا کردن مدل مخصوص متن (Text-only)
+# ۲. تابع هوشمند برای پیدا کردن مدل مخصوص متن
 def get_text_model():
     try:
         available_models = genai.list_models()
         for m in available_models:
             if 'generateContent' in m.supported_generation_methods:
-                # مدل‌های صوتی و عجیب را رد کن تا به خطا نخوریم
                 if 'tts' in m.name.lower():
                     continue
-                print(f"Targeting model: {m.name}")
                 return m.name
     except Exception as e:
         print(f"Error searching models: {e}")
     
-    # مدل پیش‌فرض مطمئن
     return 'gemini-1.5-flash'
 
-# انتخاب مدل
+# انتخاب مدل با یک دستورالعمل سیستمی (System Instruction) برای جلوگیری از تفکر بلندمدت
 model_name = get_text_model()
-model = genai.GenerativeModel(model_name)
+
+# اینجا به مدل شخصیت و قانون می‌دهیم که فقط پاسخ نهایی را بفرستد
+system_instruction = (
+    "You are a helpful assistant for the FecoCycle project. "
+    "Always reply directly with the final response. "
+    "Never output your internal thinking steps, chain of thought, intent analysis, or markdown breakdown. "
+    "Just give the clean final answer in the user's language."
+)
+
+model = genai.GenerativeModel(
+    model_name=model_name,
+    system_instruction=system_instruction
+)
 
 @app.route('/')
 def index():
