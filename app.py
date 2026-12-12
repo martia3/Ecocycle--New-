@@ -4,30 +4,35 @@ import google.generativeai as genai
 
 app = Flask(__name__)
 
-# ۱. تنظیم کلید
+# ۱. تنظیم کلید از محیط رندر
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
-# ۲. تابع فوق‌هوشمند برای پیدا کردن مدل متنی خالص
+# ۲. تابع هوشمند انتخاب مدل متنی (رد کردن مدل‌های صوتی و TTS)
 def get_best_available_model():
     try:
         available_models = genai.list_models()
         for m in available_models:
-            # شرط اول: قابلیت تولید محتوا داشته باشد
-            # شرط دوم: اسمش شامل tts یا audio نباشد (برای جلوگیری از خطای ۴۰۰)
             if 'generateContent' in m.supported_generation_methods:
                 if 'tts' not in m.name.lower() and 'audio' not in m.name.lower():
-                    print(f"SUCCESS! Found text model: {m.name}")
                     return m.name
-        
     except Exception as e:
         print(f"Error finding model: {e}")
-    
-    return 'gemini-pro' # یک مدل امن برای حالت خطا
+    return 'gemini-pro'
 
-# پیدا کردن مدل
 MODEL_NAME = get_best_available_model()
-model = genai.GenerativeModel(MODEL_NAME)
+
+# ۳. تنظیم دستور سیستمی برای اجبار به پاسخ فارسی و بدون فکر کردن
+system_instruction = (
+    "تو یک دستیار هوشمند هستی. "
+    "فقط و فقط پاسخ نهایی را به زبان فارسی بده. "
+    "به هیچ وجه مراحل فکر کردن، تحلیل، ترجمه، برچسب‌گذاری (مثل User یا Role) یا متن انگلیسی ننویس."
+)
+
+model = genai.GenerativeModel(
+    model_name=MODEL_NAME,
+    system_instruction=system_instruction
+)
 
 @app.route('/')
 def index():
@@ -37,27 +42,31 @@ def index():
 def chat():
     try:
         data = request.get_json()
-        user_message = data.get("message")
+        user_message = str(data.get("message", "")).strip()
         
         if not user_message:
-            return jsonify({"error": "No message"}), 400
+            return jsonify({"error": "پیام خالی است"}), 400
 
-        # دستور برای حذف اضافه کاری‌ها
-        wrapped_prompt = (
-            f"Respond ONLY with the final text answer. "
-            f"No thinking, no explanation, no labels.\n\n"
-            f"User: {user_message}\n"
-            f"Answer:"
+        # ساختار پرامپت کاملاً فارسی و صریح
+        prompt = (
+            f"فقط پاسخ نهایی را به زبان فارسی بنویس. هیچ توضیح اضافه یا انگلیسی ننویس.\n\n"
+            f"کاربر: {user_message}\n"
+            f"پاسخ:"
         )
 
-        response = model.generate_content(wrapped_prompt)
-        reply_text = response.text.strip()
+        response = model.generate_content(prompt)
+        reply_text = getattr(response, "text", "").strip()
 
-        # پاکسازی نهایی
-        for char in ["*", "#", "-", ">", "Answer:", "User:"]:
-            reply_text = reply_text.replace(char, "")
+        # پاکسازی نهایی پیشگیرانه برای حذف کلمات اضافی احتمالی
+        bad_prefixes = ["پاسخ:", "پاسخ نهایی:", "Response:", "Answer:", "User:"]
+        for prefix in bad_prefixes:
+            if reply_text.lower().startswith(prefix.lower()):
+                reply_text = reply_text[len(prefix):].strip()
 
-        return jsonify({"reply": reply_text.strip()})
+        if not reply_text:
+            reply_text = "سلام! چطور می‌توانم کمکتان کنم؟"
+
+        return jsonify({"reply": reply_text})
 
     except Exception as e:
         print(f"Chat error: {e}")
