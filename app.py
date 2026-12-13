@@ -1,114 +1,97 @@
 import os
-import io
-import json
-import threading
-
-import google.generativeai as genai
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, request, jsonify, render_template
 from PIL import Image
+import google.generativeai as genai
+import io
 
 app = Flask(__name__)
 
-# محدودیت حجم آپلود (۱۰ مگابایت)
-app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
-
-# تنظیمات API
-API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-# اینجا مستقیماً از مدل پرو استفاده می‌کنیم
-MODEL_NAME = "gemini-3.7-flash"
-
+# --- تنظیمات اصلی ---
+# حتماً این کلید رو در تنظیمات Render (Environment Variables) وارد کن
+API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=API_KEY)
 
-SYSTEM_PROMPT = """
-تو دستیار فارسی‌زبان پروژه EcoCycle هستی.
-فقط به زبان فارسی پاسخ بده.
-فقط پاسخ نهایی را بنویس؛ تحلیل، زنجیره فکر، مراحل استدلال،
-برچسب‌هایی مثل Thinking و متن‌های اضافی را نمایش نده.
-اگر پاسخ را نمی‌دانی، صادقانه و کوتاه بگو.
-""".strip()
+# استفاده از مدل فوق حرفه‌ای Gemini 1.5 Pro برای تحلیل و چت
+MODEL_NAME = "gemini-1.5-pro"
+model = genai.GenerativeModel(MODEL_NAME)
 
-IMAGE_ANALYSIS_PROMPT = """
-Analyze this image for waste categorization. 
-Return ONLY a valid JSON object in Persian language with these keys:
-"type" (category of object), 
-"materials" (what it's made of), 
-"usage" (what it's used for), 
-"carbon" (numeric value for carbon footprint or 0).
+# مدل چت برای حفظ حافظه گفتگو
+chat_session = model.start_chat(history=[])
 
-Format: {"type": "...", "materials": "...", "usage": "...", "carbon": 0}
-"""
+# --- توابع کمکی ---
+def check_file_size(file):
+    """بررسی حجم فایل برای جلوگیری از خطای سرور"""
+    file.seek(0, os.SEEK_END)
+    size = file.tell()
+    file.seek(0)
+    return size
 
-# ایجاد مدل با دستورالعمل سیستم (System Instruction) برای چت
-chat_model = genai.GenerativeModel(
-    model_name=MODEL_NAME,
-    system_instruction=SYSTEM_PROMPT
-)
+# --- مسیرهای اصلی (Routes) ---
 
-# ایجاد مدل برای تحلیل تصویر
-vision_model = genai.GenerativeModel(model_name=MODEL_NAME)
+@app.route('/')
+def index():
+    """نمایش صفحه اصلی سایت"""
+    return render_template('index.html')
 
-@app.route("/")
-def home():
-    return render_template("index.html")
-
-@app.post("/chat")
+@app.route('/chat', methods=['POST'])
 def chat():
-    data = request.get_json(silent=True)
-    if not data or "message" not in data:
-        return jsonify(reply="", error="Invalid request format."), 400
-
+    """بخش چت با هوش مصنوعی"""
+    data = request.json
     user_message = data.get("message")
-    if not isinstance(user_message, str) or not user_message.strip():
-        return jsonify(reply="", error="Please enter a valid message."), 400
+
+    if not user_message:
+        return jsonify({"error": "پیام خالی است"}), 400
 
     try:
-        # ارسال پیام به مدل
-        response = chat_model.generate_content(user_message.strip())
-        
-        if not response.text:
-            return jsonify(reply="", error="Empty response from AI."), 502
-            
-        return jsonify(reply=response.text.strip(), error=None), 200
+        # ارسال پیام به جلسه چت برای داشتن حافظه (Context)
+        response = chat_session.send_message(user_message)
+        return jsonify({"reply": response.text})
     except Exception as e:
-        print(f"Chat Error: {str(e)}")
-        return jsonify(reply="", error="Error communicating with AI."), 502
+        print(f"Chat Error: {e}")
+        return jsonify({"error": str(e)}), 500
 
-@app.post("/analyze-image")
+@app.route('/analyze-image', methods=['POST'])
 def analyze_image():
-    # چک کردن اینکه آیا فایل در درخواست هست یا نه
+    """بخش تحلیل تصویر با استفاده از Pillow و Gemini"""
     if 'image' not in request.files:
-        return jsonify(error="No image file provided in request."), 400
-    
+        return jsonify({"error": "فایلی ارسال نشده است"}), 400
+
     file = request.files['image']
-    if file.filename == '':
-        return jsonify(error="No file selected."), 400
+    
+    # ۱. چک کردن حجم فایل (محدودیت ۵۰ مگابایت)
+    if check_file_size(file) > 50 * 1024 * 1024:
+        return jsonify({"error": "حجم فایل نباید بیشتر از ۵۰ مگابایت باشد"}), 400
 
     try:
-        # خواندن تصویر
+        # ۲. استفاده از Pillow برای باز کردن و پردازش عکس
         img_bytes = file.read()
         img = Image.open(io.BytesIO(img_bytes))
         
-        # ارسال عکس به مدل Vision
-        response = vision_model.generate_content([IMAGE_ANALYSIS_PROMPT, img])
-        result_text = response.text.strip()
+        # تبدیل عکس به فرمت مناسب برای ارسال به Gemini
+        # (این کار باعث میشه مدل بهتر بفهمه چی می‌بینی)
+        img_byte_arr = io.BytesIO()
+        img.save(img_byte_arr, format='JPEG')
+        final_image = Image.open(img_byte_arr)
+
+        # ۳. دستور (Prompt) اختصاصی برای تحلیل ۴ مرحله‌ای که خواستی
+        prompt = (
+            "لطفاً این تصویر را تحلیل کن و دقیقاً به این ۴ سوال پاسخ بده:\n"
+            "۱. این شئ چیست؟\n"
+            "۲. از چه موادی ساخته شده است؟\n"
+            "۳. به چه دردی می‌خورد؟\n"
+            "۴. چگونه بازیافت می‌شود؟\n"
+            "پاسخ‌ها را به صورت مرتب و فارسی بنویس."
+        )
+
+        # ۴. ارسال عکس و دستور به مدل
+        response = model.generate_content([prompt, final_image])
         
-        # تلاش برای استخراج JSON از دل متن (چون مدل‌ها گاهی توضیحات اضافه می‌ذارن)
-        start_idx = result_text.find('{')
-        end_idx = result_text.rfind('}') + 1
-        
-        if start_idx != -1 and end_idx != 0:
-            json_str = result_text[start_idx:end_idx]
-            analysis_data = json.loads(json_str)
-            return jsonify(analysis=analysis_data, error=None), 200
-        else:
-            # اگر مدل JSON برنگرداند، یک ساختار پیش‌فرض می‌سازیم
-            return jsonify(analysis={"type": "نامشخص", "materials": "نامشخص", "usage": "نامشخص", "carbon": 0}, error=None), 200
+        return jsonify({"reply": response.text})
 
     except Exception as e:
-        print(f"Image analysis error: {str(e)}")
-        return jsonify(error=f"Analysis error: {str(e)}"), 500
+        print(f"Analysis Error: {e}")
+        return jsonify({"error": f"خطای تحلیل: {str(e)}"}), 500
 
-if __name__ == "__main__":
-    # برای اجرا روی Render از پورت محیطی استفاده می‌کنیم
-    port = int(os.getenv("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port)
+if __name__ == '__main__':
+    # برای تست محلی
+    app.run(debug=True, port=10000)
