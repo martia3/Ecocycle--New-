@@ -1,60 +1,91 @@
 import os
-import sys
+import google.generativeai as genai
 from flask import Flask, render_template, request, jsonify
+from PIL import Image
 
 app = Flask(__name__)
 
-# تنظیمات مسیر ذخیره سازی
+# خواندن کلید API از متغیرهای محیطی رندر (یا لوکال)
+API_KEY = os.getenv("GEMINI_API_KEY")
+if API_KEY:
+    genai.configure(api_key=API_KEY)
+else:
+    print("⚠️ هشدار: GEMINI_API_KEY تنظیم نشده است!")
+
+# انتخاب مدل قدرتمند و سریع گوگل
+model = genai.GenerativeModel('gemini-1.5-flash')
+
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 @app.route('/')
 def index():
-    print("DEBUG: Route '/' has been accessed") # برای تست در کنسول رندر
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
 def chat():
-    print("DEBUG: Chat request received!") # وقتی پیام میاد این چاپ میشه
     try:
-        data = request.get_json()
-        if not data:
-            print("DEBUG ERROR: No JSON data received")
-            return jsonify({'error': 'دیتا دریافت نشد'}), 400
-            
-        user_message = data.get('message', '')
-        print(f"DEBUG: User said: {user_message}")
-
-        # اینجا فعلاً یک تست ساده می‌کنیم تا ببینیم ارتباط برقرار میشه یا نه
-        # اگر این کار کرد، یعنی مشکل از وصل نشدن به گوگل بوده
-        reply = f"من پیام شما را دریافت کردم: '{user_message}'. (ارتباط با سرور برقرار است، اما API Key تنظیم نشده)"
+        data = request.get_json() or {}
+        user_message = data.get('message', '').strip()
         
-        return jsonify({'reply': reply})
+        if not user_message:
+            return jsonify({'error': 'پیام خالی است.'}), 400
+
+        if not API_KEY:
+            return jsonify({'error': 'کلید API در تنظیمات سرور یافت نشد.'}), 500
+
+        # ارسال پیام به هوش مصنوعی با پرامپت محیط زیستی
+        prompt = f"تو دستیار هوشمند محیط‌زیست و بازیافت سامانه EcoCycle هستی. به زبان فارسی صمیمی، علمی و مفید پاسخ بده. سوال کاربر: {user_message}"
+        response = model.generate_content(prompt)
+        
+        return jsonify({'reply': response.text})
+        
     except Exception as e:
-        print(f"DEBUG ERROR in /chat: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': f"خطا در هوش مصنوعی: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
-    print("DEBUG: Analyze request received!")
+    filepath = None
     try:
         if 'image' not in request.files:
-            print("DEBUG ERROR: No file in request")
-            return jsonify({'error': 'فایلی ارسال نشده'}), 400
+            return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
         
         file = request.files['image']
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'test_img.jpg')
-        file.save(filepath)
-        print(f"DEBUG: Image saved to {filepath}")
+        if file.filename == '':
+            return jsonify({'error': 'فایلی انتخاب نشده است.'}), 400
 
-        # تست ساده برای بخش تحلیل (بدون نیاز به هوش مصنوعی سنگین برای تست ارتباط)
-        result = "DEBUG: تصویر با موفقیت دریافت شد و آماده تحلیل توسط هوش مصنوعی است."
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'target_image.jpg')
+        file.save(filepath)
+
+        if not API_KEY:
+            return jsonify({'error': 'کلید API در تنظیمات سرور یافت نشد.'}), 500
+
+        # باز کردن تصویر با کتابخانه PIL برای ارسال به جمینای
+        img = Image.open(filepath)
+
+        # دستور دقیق برای پاسخ به ۴ سوال کلیدی شما
+        prompt = """
+        این تصویر را با دقت تحلیل کن و پاسخ را دقیقاً به زبان فارسی و با این ساختار ارائه بده:
+        1️⃣ این شیء چیست؟
+        2️⃣ کاربرد آن چیست؟
+        3️⃣ در کجا استفاده می‌شود؟
+        4️⃣ از چه موادی ساخته شده است؟
+        همچنین در پایان یک پیشنهاد کاربردی برای بازیافت یا کاهش ردپای کربن آن بنویس.
+        """
+
+        # ارسال همزمان تصویر و پرامپت به جمینای (Multimodal)
+        response = model.generate_content([prompt, img])
         
-        return jsonify({'result': result})
+        return jsonify({'result': response.text})
+
     except Exception as e:
-        print(f"DEBUG ERROR in /analyze: {str(e)}")
-        return jsonify({'error': str(e)}), 500
+        return jsonify({'error': f"خطای تحلیل تصویر: {str(e)}"}), 500
+        
+    finally:
+        # پاکسازی فایل موقت
+        if filepath and os.path.exists(filepath):
+            os.remove(filepath)
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
