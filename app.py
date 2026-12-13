@@ -1,14 +1,18 @@
 import os
-import cv2
-import numpy as np
+import google.generativeai as genai
 from flask import Flask, render_template, request, jsonify
+from PIL import Image # برای پردازش تصویر
 
 app = Flask(__name__)
 
-# تنظیم مسیر آپلود - در رندر از مسیر موقت استفاده می‌کنیم
+# --- تنظیمات هوش مصنوعی واقعی ---
+# در رندر، این کلید رو در بخش Environment Variables وارد کن
+API_KEY = os.getenv("GEMINI_API_KEY") 
+genai.configure(api_key=API_KEY)
+model = genai.GenerativeModel('gemini-1.5-flash') # مدل سریع و قدرتمند گوگل
+
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
-if not os.path.exists(UPLOAD_FOLDER):
-    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 @app.route('/')
@@ -23,49 +27,43 @@ def chat():
     if not user_message:
         return jsonify({'error': 'پیام خالی است.'}), 400
 
-    # اینجا اگر کلید API داشتی فعالش کن، در غیر این صورت پاسخ‌های هوشمندتر زیر:
-    responses = {
-        "سلام": "سلام مرتیا عزیز! چطور می‌تونم در مورد محیط زیست کمکت کنم؟",
-        "خوبی": "خیلی ممنون! آماده‌ام تا با هم دنیای رو تمیزتر کنیم. سوالی داری؟",
-        "help": "من می‌تونم درباره بازیافت، انواع مواد و ردپای کربن بهت کمک کنم."
-    }
-
-    # جستجوی پاسخ ساده در لیست بالا
-    reply = responses.get(user_message, f"سوال جالبی بود! در مورد '{user_message}' باید بگم که مدیریت صحیح این مورد در چرخه بازیافت بسیار مهمه. می‌خوای در مورد نحوه تفکیکش بدونی؟")
-    
-    return jsonify({'reply': reply})
+    try:
+        # ارسال مستقیم به گوگل جمینای
+        response = model.generate_content(f"تو یک دستیار محیط زیست هستی. به فارسی پاسخ بده: {user_message}")
+        return jsonify({'reply': response.text})
+    except Exception as e:
+        return jsonify({'error': f"خطای هوش مصنوعی: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     if 'image' not in request.files:
-        return jsonify({'error': 'تصویری یافت نشد.'}), 400
+        return jsonify({'error': 'تصویری ارسال نشده.'}), 400
     
     file = request.files['image']
-    action = request.form.get('action', 'analyze')
-    
-    if file.filename == '':
-        return jsonify({'error': 'فایلی انتخاب نشده.'}), 400
+    filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analysis.jpg')
+    file.save(filepath)
 
-    filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'temp_img.jpg')
-    
     try:
-        file.save(filepath)
-        img = cv2.imread(filepath)
+        # باز کردن تصویر برای گوگل
+        img = Image.open(filepath)
         
-        if img is None:
-            return jsonify({'error': 'خطا در خواندن تصویر'}), 400
-
-        # شبیه‌سازی تحلیل (چون روی رندر دسترسی به مدل‌های سنگین کم هست)
-        if action == 'carbon':
-            result = "🌱 برآورد کربن: این شیء با بازیافت صحیح، می‌تواند حدود 0.5 کیلوگرم CO2 کاهش تولید کند."
-        else:
-            result = "♻️ تحلیل شیء:\n1. نوع: پسماند خشک\n2. کاربرد: بسته‌بندی\n3. مکان: خانگی\n4. ماده: پلیمر/پلاستیک"
-
-        return jsonify({'result': result})
-
+        # دستور دقیق برای تحلیل ۴ سوالی که خودت طراحی کردی
+        prompt = """
+        این تصویر را تحلیل کن و دقیقاً با این ساختار پاسخ بده:
+        1. این شیء چیست؟
+        2. کاربرد آن چیست؟
+        3. در کجا استفاده می‌شود؟
+        4. از چه موادی ساخته شده است؟
+        همچنین در انتها یک پیشنهاد برای بازیافت آن بده.
+        لطفاً فقط به زبان فارسی پاسخ بده.
+        """
+        
+        # ارسال تصویر و متن همزمان به گوگل (Multimodal)
+        response = model.generate_content([prompt, img])
+        
+        return jsonify({'result': response.text})
     except Exception as e:
-        print(f"Error: {e}")
-        return jsonify({'error': f"خطا در پردازش: {str(e)}"}), 500
+        return jsonify({'error': f"خطای تحلیل تصویر: {str(e)}"}), 500
     finally:
         if os.path.exists(filepath):
             os.remove(filepath)
