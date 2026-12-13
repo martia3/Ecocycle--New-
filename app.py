@@ -15,7 +15,7 @@ app.config['MAX_CONTENT_LENGTH'] = 10 * 1024 * 1024
 # تنظیمات API
 API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 # اینجا مستقیماً از مدل پرو استفاده می‌کنیم
-MODEL_NAME = "gemini-1.5-pro" 
+MODEL_NAME = "gemini-3.7-flash"
 
 genai.configure(api_key=API_KEY)
 
