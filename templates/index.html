@@ -147,139 +147,513 @@
         <div class="image-preview-container" id="preview-box">
             <span>تصویر اینجا</span>
         </div>
-    </section>
+   <script>
+document.addEventListener("DOMContentLoaded", () => {
+    const $ = (selector) => document.querySelector(selector);
 
-    <!-- بخش تاریخچه -->
-    <section id="history-section" class="section-card">
-        <h3>📜 تاریخچه</h3>
-        <div id="history-list" style="overflow-y: auto;">
-            <!-- تاریخچه اینجا نمایش داده می‌شود -->
-        </div>
-    </section>
+    const chatInput = $("#chat-input");
+    const chatMessages = $("#chat-messages");
+    const previewBox = $("#preview-box");
+    const encyclopediaList = $("#encyclopedia-list");
 
-    <!-- بخش چت -->
-    <section id="chat-section" class="section-card">
-        <h3>💬 چت با هوش مصنوعی</h3>
-        <div id="chat-messages"></div>
-        <div class="chat-input-area">
-            <button class="btn-green" title="ضبط صدا">🎤</button>
-            <input type="text" id="chat-input" placeholder="سوالات خود را بنویسید...">
-            <button class="btn-send">ارسال</button>
-        </div>
-    </section>
+    const buttons = [...document.querySelectorAll(".analysis-controls button")];
+    const cameraButton = buttons[0];
+    const zoomButton = buttons[1];
+    const captureButton = buttons[2];
+    const uploadButton = buttons[3];
+    const analyzeButton = buttons[4];
+    const carbonButton = buttons[5];
 
-</div>
+    const sendButton = $(".btn-send");
+    const micButton = $('.btn-green[title="ضبط صدا"]');
 
-</body>
-</html>
-<script>
-// --- داده‌های اولیه دانشنامه (۲۰ موضوع) ---
-const encyclopediaData = [
-    { title: "پلاستیک", link: "https://fa.wikipedia.org/wiki/پلاستیک" },
-    { title: "شیشه", link: "https://fa.wikipedia.org/wiki/شیشه" },
-    { title: "کاغذ", link: "https://fa.wikipedia.org/wiki/کاغذ" },
-    { title: "فلزات", link: "https://fa.wikipedia.org/wiki/فلز" },
-    { title: "مواد آلی", link: "https://fa.wikipedia.org/wiki/مواد_آلی" },
-    { title: "باقیمانده‌های غذایی", link: "https://fa.wikipedia.org/wiki/زباله" },
-    { title: "باتری", link: "https://fa.wikipedia.org/wiki/باتری" },
-    { title: "الکترونیک", link: "https://fa.wikipedia.org/wiki/ضایعات_الکترونیکی" },
-    { title: "پارچه", link: "https://fa.wikipedia.org/wiki/پارچه" },
-    { title: "کائوچو", link: "https://fa.wikipedia.org/wiki/کائوچو" },
-    { title: "چوب", link: "https://fa.wikipedia.org/wiki/چوب" },
-    { title: "شمع", link: "https://fa.wikipedia.org/wiki/شمع" },
-    { title: "روغن", link: "https://fa.wikipedia.org/wiki/روغن" },
-    { title: "پلیمرها", link: "https://fa.wikipedia.org/wiki/پلیمر" },
-    { title: "آلومینیوم", link: "https://fa.wikipedia.org/wiki/آلومینیوم" },
-    { title: "مس", link: "https://fa.wikipedia.org/wiki/مس" },
-    { title: "کاغذ مقوا", link: "https://fa.wikipedia.org/wiki/مقوا" },
-    { title: "پلاستیک‌های تک‌بار مصرف", link: "https://fa.wikipedia.org/wiki/پلاستیک" },
-    { title: "ضایعات پزشکی", link: "https://fa.wikipedia.org/wiki/پسماند_پزشکی" },
-    { title: "خودروها", link: "https://fa.wikipedia.org/wiki/خودرو" }
-];
-
-// --- رندر کردن دانشنامه ---
-const encList = document.getElementById('encyclopedia-list');
-const chatInput = document.getElementById('chat-input');
-
-encyclopediaData.forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.innerHTML = `
-        <span>${item.title}</span>
-        <a href="${item.link}" target="_blank">تحقیق</a>
-    `;
-    // قابلیت کلیک: وقتی روی موضوع کلیک میشه، میره توی چت
-    div.onclick = () => {
-        chatInput.value = `در مورد ${item.title} توضیح بده`;
-        chatInput.focus();
-    };
-    encList.appendChild(div);
-});
-
-// --- مدیریت چت ---
-const chatMessages = document.getElementById('chat-messages');
-const sendBtn = document.querySelector('.btn-send');
-
-function appendMessage(role, text) {
-    const msgDiv = document.createElement('div');
-    msgDiv.style.padding = "5px";
-    msgDiv.style.margin = "5px 0";
-    msgDiv.style.borderRadius = "5px";
-    msgDiv.style.backgroundColor = role === 'user' ? "#004c66" : "#333";
-    msgDiv.innerText = (role === 'user' ? "شما: " : "AI: ") + text;
-    chatMessages.appendChild(msgDiv);
-    chatMessages.scrollTop = chatMessages.scrollHeight;
-}
-
-async function sendMessage() {
-    const msg = chatInput.value.trim();
-    if (!msg) return;
-
-    appendMessage('user', msg);
-    chatInput.value = '';
-
-    // اینجا در مرحله بعد با Flask وصل میشه
-    try {
-        const response = await fetch('/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: msg })
-        });
-        const data = await response.json();
-        appendMessage('ai', data.reply);
-    } catch (err) {
-        appendMessage('ai', "خطا در اتصال به سرور!");
+    if (!chatInput || !chatMessages || !previewBox) {
+        console.error("یکی از بخش‌های اصلی HTML پیدا نشد.");
+        return;
     }
-}
 
-sendBtn.onclick = sendMessage;
-chatInput.onkeypress = (e) => { if(e.key === 'Enter') sendMessage(); };
+    let selectedImage = null;
+    let cameraStream = null;
+    let currentZoom = 1;
+    let recognition = null;
 
-// --- مدیریت آپلود عکس (نمایش پیش‌نمایش) ---
-const uploadBtn = document.querySelectorAll('.btn-green')[3]; // دکمه چهارم (آپلود)
-const previewBox = document.getElementById('preview-box');
+    // ۲۰ موضوع دانشنامه
+    const encyclopediaData = [
+        { title: "پلاستیک", link: "https://www.britannica.com/science/plastic" },
+        { title: "شیشه", link: "https://www.britannica.com/technology/glass" },
+        { title: "کاغذ", link: "https://www.britannica.com/technology/paper" },
+        { title: "فلزات", link: "https://www.britannica.com/science/metal-chemistry" },
+        { title: "پسماند غذایی", link: "https://www.fao.org/platform-food-loss-waste/en/" },
+        { title: "باتری", link: "https://www.energy.gov/eere/vehicles/articles/recycling-batteries-electric-vehicles" },
+        { title: "زباله الکترونیکی", link: "https://www.who.int/news-room/fact-sheets/detail/electronic-waste-(e-waste)" },
+        { title: "پارچه و لباس", link: "https://www.unep.org/news-and-stories/story/putting-brakes-fast-fashion" },
+        { title: "چوب", link: "https://www.fao.org/forestry/en/" },
+        { title: "روغن مصرف‌شده", link: "https://www.epa.gov/recycle" },
+        { title: "کارتن و مقوا", link: "https://www.epa.gov/recycle" },
+        { title: "آلومینیوم", link: "https://www.aluminum.org/Recycling" },
+        { title: "مس", link: "https://www.copper.org/environment/sustainable-energy/" },
+        { title: "لاستیک", link: "https://www.epa.gov/ tires" },
+        { title: "پسماند ساختمانی", link: "https://www.epa.gov/smm/sustainable-management-construction-and-demolition-materials" },
+        { title: "پسماند پزشکی", link: "https://www.who.int/news-room/fact-sheets/detail/health-care-waste" },
+        { title: "کمپوست", link: "https://www.epa.gov/recycle/composting-home" },
+        { title: "مصرف آب", link: "https://www.unwater.org/water-facts/water-and-climate-change" },
+        { title: "بازیافت", link: "https://www.epa.gov/recycle" },
+        { title: "تغییرات اقلیمی و کربن", link: "https://www.ipcc.ch/" }
+    ];
 
-uploadBtn.onclick = () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-    input.onchange = e => {
-        const file = e.target.files[0];
-        if (file.size > 50 * 1024 * 1024) { // چک کردن ۵۰ مگابایت
-            alert("فایل خیلی بزرگه! حداکثر ۵۰ مگابایت.");
+    // وضعیت قابل مشاهده در صفحه
+    function showStatus(message, isError = false) {
+        let status = $("#app-status");
+
+        if (!status) {
+            status = document.createElement("div");
+            status.id = "app-status";
+            status.setAttribute("role", "status");
+            status.style.cssText = `
+                margin: 8px 0;
+                padding: 9px 12px;
+                border-radius: 8px;
+                background: ${isError ? "rgba(255,70,70,.18)" : "rgba(0,210,180,.15)"};
+                color: white;
+                border: 1px solid ${isError ? "#ff6b6b" : "#00d2b4"};
+                font-size: 14px;
+            `;
+            const analysisSection = $("#analysis-section");
+            if (analysisSection) {
+                analysisSection.insertBefore(status, previewBox);
+            } else {
+                document.body.prepend(status);
+            }
+        }
+
+        status.textContent = message;
+        status.style.background = isError
+            ? "rgba(255,70,70,.18)"
+            : "rgba(0,210,180,.15)";
+        status.style.borderColor = isError ? "#ff6b6b" : "#00d2b4";
+    }
+
+    function setBusy(button, busy, busyText, normalText) {
+        if (!button) return;
+        button.disabled = busy;
+        button.dataset.normalText ??= normalText || button.textContent;
+        button.textContent = busy ? busyText : button.dataset.normalText;
+        button.style.opacity = busy ? "0.7" : "1";
+        button.style.cursor = busy ? "wait" : "pointer";
+    }
+
+    function addMessage(role, text, options = {}) {
+        const message = String(text ?? "").trim();
+        if (!message) return null;
+
+        const bubble = document.createElement("div");
+        bubble.style.cssText = `
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 10px;
+            max-width: 90%;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            align-self: ${role === "user" ? "flex-start" : "flex-end"};
+            background: ${role === "user" ? "rgba(0,115,130,.8)" : "rgba(55,55,65,.9)"};
+            color: white;
+        `;
+
+        const textNode = document.createElement("div");
+        textNode.textContent = `${role === "user" ? "شما" : "هوش مصنوعی"}: ${message}`;
+        bubble.appendChild(textNode);
+
+        if (role !== "user" && options.speakButton !== false) {
+            const speakButton = document.createElement("button");
+            speakButton.type = "button";
+            speakButton.textContent = "🔊 خواندن پاسخ";
+            speakButton.title = "خواندن پاسخ با صدای مرورگر";
+            speakButton.style.cssText = `
+                align-self: flex-start;
+                border: 1px solid rgba(255,255,255,.45);
+                border-radius: 18px;
+                padding: 5px 11px;
+                color: white;
+                background: rgba(255,70,100,.35);
+                backdrop-filter: blur(8px);
+                cursor: pointer;
+            `;
+            speakButton.addEventListener("click", () => speakText(message));
+            bubble.appendChild(speakButton);
+        }
+
+        chatMessages.appendChild(bubble);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        return bubble;
+    }
+
+    function speakText(text) {
+        if (!("speechSynthesis" in window)) {
+            showStatus("خواندن صوتی در این مرورگر پشتیبانی نمی‌شود.", true);
             return;
         }
-        const reader = new FileReader();
-        reader.onload = (event) => {
-            previewBox.innerHTML = `<img src="${event.target.result}">`;
-        };
-        reader.readAsDataURL(file);
-    };
-    input.click();
-};
 
-// --- قابلیت‌های صوتی (شبیه‌سازی برای فعلاً) ---
-document.querySelector('.btn-green[title="ضبط صدا"]').onclick = () => {
-    alert("قابلیت ضبط صدا فعال شد (در مرحله بعد به API وصل می‌شود)");
-};
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "fa-IR";
+        utterance.rate = 1;
+        utterance.pitch = 1;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    // پاسخ API را امن می‌خواند و جلوی نمایش undefined را می‌گیرد.
+    async function readApiResponse(response) {
+        const raw = await response.text();
+        let data;
+
+        try {
+            data = JSON.parse(raw);
+        } catch {
+            throw new Error(
+                `پاسخ سرور JSON نیست (HTTP ${response.status}). ` +
+                raw.slice(0, 250).replace(/\s+/g, " ")
+            );
+        }
+
+        if (!response.ok) {
+            throw new Error(data.error || data.reply || `خطای سرور: ${response.status}`);
+        }
+
+        return data;
+    }
+
+    async function sendMessage() {
+        const message = chatInput.value.trim();
+        if (!message) return;
+
+        addMessage("user", message);
+        chatInput.value = "";
+        setBusy(sendButton, true, "در حال پاسخ…");
+
+        const loadingBubble = addMessage("ai", "در حال دریافت پاسخ…", {
+            speakButton: false
+        });
+
+        try {
+            const response = await fetch("/chat", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ message })
+            });
+
+            const data = await readApiResponse(response);
+            const answer = data.reply || data.response || data.message;
+
+            if (!answer) {
+                throw new Error(data.error || "سرور پاسخ متنی نفرستاد.");
+            }
+
+            loadingBubble?.remove();
+            addMessage("ai", answer);
+        } catch (error) {
+            loadingBubble?.remove();
+            addMessage("ai", `خطا: ${error.message}`, { speakButton: false });
+            showStatus(`خطای چت: ${error.message}`, true);
+            console.error("Chat error:", error);
+        } finally {
+            setBusy(sendButton, false);
+        }
+    }
+
+    sendButton?.addEventListener("click", sendMessage);
+
+    chatInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" && !event.shiftKey) {
+            event.preventDefault();
+            sendMessage();
+        }
+    });
+
+    // ساخت فهرست دانشنامه؛ کلیک روی عنوان، پرسش را در چت می‌فرستد.
+    if (encyclopediaList) {
+        encyclopediaList.replaceChildren();
+
+        encyclopediaData.forEach((item) => {
+            const row = document.createElement("div");
+            row.className = "list-item";
+
+            const topicButton = document.createElement("button");
+            topicButton.type = "button";
+            topicButton.textContent = item.title;
+            topicButton.style.cssText = `
+                color: white;
+                border: 0;
+                background: transparent;
+                cursor: pointer;
+                text-align: right;
+                font: inherit;
+            `;
+
+            topicButton.addEventListener("click", () => {
+                chatInput.value = `دربارهٔ ${item.title} توضیح بده و روش درست کاهش، استفادهٔ دوباره یا بازیافت آن را بگو.`;
+                chatInput.focus();
+            });
+
+            const link = document.createElement("a");
+            link.href = item.link;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "منبع";
+            link.addEventListener("click", (event) => event.stopPropagation());
+
+            row.append(topicButton, link);
+            encyclopediaList.appendChild(row);
+        });
+    }
+
+    // انتخاب عکس، اعتبارسنجی حجم و پیش‌نمایش
+    function selectImage(file) {
+        if (!file) return;
+
+        if (!file.type.startsWith("image/")) {
+            showStatus("لطفاً یک فایل تصویری انتخاب کن.", true);
+            return;
+        }
+
+        if (file.size > 50 * 1024 * 1024) {
+            showStatus("حجم عکس نباید بیشتر از ۵۰ مگابایت باشد.", true);
+            return;
+        }
+
+        selectedImage = file;
+
+        const imageUrl = URL.createObjectURL(file);
+        previewBox.replaceChildren();
+
+        const img = document.createElement("img");
+        img.src = imageUrl;
+        img.alt = "پیش‌نمایش تصویر انتخاب‌شده";
+        img.style.cssText = `
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+        `;
+        previewBox.appendChild(img);
+
+        showStatus(`عکس آمادهٔ تحلیل است: ${file.name}`);
+    }
+
+    uploadButton?.addEventListener("click", () => {
+        const input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.addEventListener("change", () => selectImage(input.files?.[0]));
+        input.click();
+    });
+
+    // دوربین: نیازمند HTTPS یا localhost و اجازهٔ کاربر است.
+    cameraButton?.addEventListener("click", async () => {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            showStatus("دوربین در این صفحه در دسترس نیست. سایت باید HTTPS باشد یا روی localhost اجرا شود.", true);
+            return;
+        }
+
+        try {
+            if (cameraStream) {
+                cameraStream.getTracks().forEach(track => track.stop());
+                cameraStream = null;
+            }
+
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: { ideal: "environment" } },
+                audio: false
+            });
+
+            previewBox.replaceChildren();
+
+            const video = document.createElement("video");
+            video.id = "camera-preview";
+            video.autoplay = true;
+            video.playsInline = true;
+            video.srcObject = cameraStream;
+            video.style.cssText = `
+                width: 100%;
+                height: 100%;
+                object-fit: contain;
+                transform: scale(${currentZoom});
+            `;
+            previewBox.appendChild(video);
+
+            showStatus("دوربین روشن شد. برای ثبت عکس، دکمهٔ «عکس گرفتن» را بزن.");
+        } catch (error) {
+            showStatus(
+                `دوربین باز نشد: ${error.message || "دسترسی رد شد یا دوربین در دسترس نیست."}`,
+                true
+            );
+            console.error("Camera error:", error);
+        }
+    });
+
+    // زوم نمایشی پیش‌نمایش؛ پشتیبانی زوم واقعی به دوربین و مرورگر بستگی دارد.
+    zoomButton?.addEventListener("click", () => {
+        currentZoom = currentZoom >= 2.5 ? 1 : +(currentZoom + 0.25).toFixed(2);
+        const video = $("#camera-preview");
+        if (video) video.style.transform = `scale(${currentZoom})`;
+        showStatus(`بزرگ‌نمایی پیش‌نمایش: ${currentZoom}×`);
+    });
+
+    // ثبت عکس از دوربین
+    captureButton?.addEventListener("click", () => {
+        const video = $("#camera-preview");
+
+        if (!video || !cameraStream || !video.videoWidth) {
+            showStatus("اول دکمهٔ دوربین را بزن و اجازهٔ دسترسی بده.", true);
+            return;
+        }
+
+        const canvas = document.createElement("canvas");
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        canvas.toBlob((blob) => {
+            if (!blob) {
+                showStatus("ثبت عکس ناموفق بود؛ دوباره امتحان کن.", true);
+                return;
+            }
+
+            selectedImage = new File([blob], "ecocycle-camera.jpg", {
+                type: "image/jpeg"
+            });
+
+            const imageUrl = URL.createObjectURL(blob);
+            previewBox.replaceChildren();
+
+            const img = document.createElement("img");
+            img.src = imageUrl;
+            img.alt = "عکس گرفته‌شده";
+            img.style.cssText = "width:100%;height:100%;object-fit:contain;";
+            previewBox.appendChild(img);
+
+            cameraStream.getTracks().forEach(track => track.stop());
+            cameraStream = null;
+
+            showStatus("عکس گرفته شد. حالا دکمهٔ «تحلیل» را بزن.");
+        }, "image/jpeg", 0.9);
+    });
+
+    // تحلیل عکس با Flask: POST /analyze-image و فیلد image
+    analyzeButton?.addEventListener("click", async () => {
+        if (!selectedImage) {
+            showStatus("لطفاً اول یک عکس آپلود کن یا با دوربین عکس بگیر.", true);
+            return;
+        }
+
+        if (selectedImage.size > 50 * 1024 * 1024) {
+            showStatus("حجم عکس نباید بیشتر از ۵۰ مگابایت باشد.", true);
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append("image", selectedImage);
+
+        setBusy(analyzeButton, true, "در حال تحلیل عکس…");
+        showStatus("عکس ارسال شد؛ در حال تحلیل با هوش مصنوعی…");
+
+        const loadingBubble = addMessage("ai", "در حال تحلیل تصویر؛ لطفاً صبر کن…", {
+            speakButton: false
+        });
+
+        try {
+            const response = await fetch("/analyze-image", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await readApiResponse(response);
+            const answer = data.reply || data.response || data.message;
+
+            if (!answer) {
+                throw new Error(data.error || "سرور نتیجهٔ تحلیل را نفرستاد.");
+            }
+
+            loadingBubble?.remove();
+            addMessage("ai", answer);
+            showStatus("تحلیل عکس کامل شد.");
+        } catch (error) {
+            loadingBubble?.remove();
+            addMessage("ai", `تحلیل انجام نشد: ${error.message}`, {
+                speakButton: false
+            });
+            showStatus(`خطای تحلیل: ${error.message}`, true);
+            console.error("Image analysis error:", error);
+        } finally {
+            setBusy(analyzeButton, false);
+        }
+    });
+
+    // برآورد کربن از طریق همان API چت؛ مقدار قطعی آزمایشگاهی نیست.
+    carbonButton?.addEventListener("click", () => {
+        chatInput.value = selectedImage
+            ? "بر اساس تصویر انتخاب‌شده، جنس احتمالی این وسیله را حدس بزن و یک برآورد تقریبی و غیرقطعی از ردپای کربن ساخت آن بده. فرض‌ها و میزان عدم قطعیت را هم توضیح بده."
+            : "برای یک وسیلهٔ رایج از جنس پلاستیک، شیشه یا فلز، ردپای کربن را فقط به‌صورت تقریبی توضیح بده و بگو برای برآورد دقیق چه اطلاعاتی لازم است.";
+        chatInput.focus();
+        showStatus("پرسش برآورد کربن در کادر چت آماده شد؛ برای دریافت پاسخ، «ارسال» را بزن.");
+    });
+
+    // گفتار به متن فارسی؛ پشتیبانی بسته به مرورگر فرق می‌کند.
+    micButton?.addEventListener("click", () => {
+        const SpeechRecognition =
+            window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+            showStatus("تبدیل گفتار به متن در این مرورگر پشتیبانی نمی‌شود.", true);
+            return;
+        }
+
+        if (recognition) {
+            recognition.stop();
+            recognition = null;
+            micButton.textContent = "🎤";
+            return;
+        }
+
+        recognition = new SpeechRecognition();
+        recognition.lang = "fa-IR";
+        recognition.interimResults = false;
+        recognition.maxAlternatives = 1;
+
+        micButton.textContent = "⏹ توقف";
+
+        recognition.onresult = (event) => {
+            const transcript = event.results?.[0]?.[0]?.transcript;
+            if (transcript) {
+                chatInput.value = [chatInput.value, transcript]
+                    .filter(Boolean)
+                    .join(" ")
+                    .trim();
+                chatInput.focus();
+                showStatus("صدایت به متن تبدیل شد؛ برای ارسال، دکمهٔ ارسال را بزن.");
+            }
+        };
+
+        recognition.onerror = (event) => {
+            showStatus(`خطای ضبط صدا: ${event.error}`, true);
+        };
+
+        recognition.onend = () => {
+            recognition = null;
+            micButton.textContent = "🎤";
+        };
+
+        try {
+            recognition.start();
+            showStatus("در حال شنیدن… صحبت کن.");
+        } catch (error) {
+            recognition = null;
+            micButton.textContent = "🎤";
+            showStatus(`ضبط صدا شروع نشد: ${error.message}`, true);
+        }
+    });
+
+    showStatus("آماده‌ای؛ برای تحلیل، عکس آپلود کن یا دوربین را روشن کن.");
+});
 </script>
