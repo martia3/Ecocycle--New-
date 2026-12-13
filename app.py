@@ -5,15 +5,15 @@ from PIL import Image
 
 app = Flask(__name__)
 
-# خواندن کلید API از متغیرهای محیطی رندر (یا لوکال)
+# خواندن کلید API از محیط رندر
 API_KEY = os.getenv("GEMINI_API_KEY")
 if API_KEY:
     genai.configure(api_key=API_KEY)
 else:
     print("⚠️ هشدار: GEMINI_API_KEY تنظیم نشده است!")
 
-# انتخاب مدل قدرتمند و سریع گوگل
-model = genai.GenerativeModel('gemini-1.5-flash')
+# استفاده از مدل حرفه‌ای و قدرتمند Gemini 1.5 Pro برای تحلیل دقیق متن و تصویر
+model = genai.GenerativeModel('gemini-1.5-pro')
 
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -35,10 +35,14 @@ def chat():
         if not API_KEY:
             return jsonify({'error': 'کلید API در تنظیمات سرور یافت نشد.'}), 500
 
-        # ارسال پیام به هوش مصنوعی با پرامپت محیط زیستی
-        prompt = f"تو دستیار هوشمند محیط‌زیست و بازیافت سامانه EcoCycle هستی. به زبان فارسی صمیمی، علمی و مفید پاسخ بده. سوال کاربر: {user_message}"
-        response = model.generate_content(prompt)
+        # پرامپت اختصاصی برای دستیار هوشمند محیط زیست EcoCycle
+        prompt = (
+            "تو دستیار هوشمند، حرفه‌ای و علمی محیط‌زیست و بازیافت سامانه EcoCycle هستی. "
+            "به زبان فارسی روان، دقیق و صمیمی پاسخ بده. "
+            f"سوال کاربر: {user_message}"
+        )
         
+        response = model.generate_content(prompt)
         return jsonify({'reply': response.text})
         
     except Exception as e:
@@ -61,12 +65,12 @@ def analyze():
         if not API_KEY:
             return jsonify({'error': 'کلید API در تنظیمات سرور یافت نشد.'}), 500
 
-        # باز کردن تصویر با کتابخانه PIL برای ارسال به جمینای
+        # باز کردن تصویر با PIL
         img = Image.open(filepath)
 
-        # دستور دقیق برای پاسخ به ۴ سوال کلیدی شما
+        # پرامپت دقیق برای پاسخ به ۴ سوال کلیدی شما با مدل پرو
         prompt = """
-        این تصویر را با دقت تحلیل کن و پاسخ را دقیقاً به زبان فارسی و با این ساختار ارائه بده:
+        این تصویر را با دقت بسیار بالا تحلیل کن و پاسخ را دقیقاً به زبان فارسی و با ساختار زیر ارائه بده:
         1️⃣ این شیء چیست؟
         2️⃣ کاربرد آن چیست؟
         3️⃣ در کجا استفاده می‌شود؟
@@ -74,7 +78,7 @@ def analyze():
         همچنین در پایان یک پیشنهاد کاربردی برای بازیافت یا کاهش ردپای کربن آن بنویس.
         """
 
-        # ارسال همزمان تصویر و پرامپت به جمینای (Multimodal)
+        # ارسال همزمان تصویر و پرامپت به جمینای پرو
         response = model.generate_content([prompt, img])
         
         return jsonify({'result': response.text})
@@ -83,7 +87,6 @@ def analyze():
         return jsonify({'error': f"خطای تحلیل تصویر: {str(e)}"}), 500
         
     finally:
-        # پاکسازی فایل موقت
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
 
