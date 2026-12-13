@@ -1,6 +1,4 @@
-flask
-gunicorn
+Flask
 google-generativeai
-opencv-python-headless
-numpy
 Pillow
+gunicorn
