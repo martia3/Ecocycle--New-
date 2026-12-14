@@ -5,15 +5,16 @@ from PIL import Image
 
 app = Flask(__name__)
 
-# خواندن کلید API از محیط رندر
+# تنظیم کلید API
 API_KEY = os.getenv("GEMINI_API_KEY")
 if API_KEY:
     genai.configure(api_key=API_KEY)
-else:
-    print("⚠️ هشدار: GEMINI_API_KEY تنظیم نشده است!")
 
-# استفاده از مدل حرفه‌ای و قدرتمند Gemini 1.5 Pro برای تحلیل دقیق متن و تصویر
-model = genai.GenerativeModel('gemini-1.5-pro')
+# استفاده از مدل‌های کلاسیک و خالص گوگل
+# مدل مخصوص متن
+text_model = genai.GenerativeModel('gemini-pro')
+# مدل مخصوص تصویر
+vision_model = genai.GenerativeModel('gemini-pro-vision')
 
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -33,58 +34,45 @@ def chat():
             return jsonify({'error': 'پیام خالی است.'}), 400
 
         if not API_KEY:
-            return jsonify({'error': 'کلید API در تنظیمات سرور یافت نشد.'}), 500
+            return jsonify({'error': 'کلید API در سرور پیدا نشد.'}), 500
 
-        # پرامپت اختصاصی برای دستیار هوشمند محیط زیست EcoCycle
-        prompt = (
-            "تو دستیار هوشمند، حرفه‌ای و علمی محیط‌زیست و بازیافت سامانه EcoCycle هستی. "
-            "به زبان فارسی روان، دقیق و صمیمی پاسخ بده. "
-            f"سوال کاربر: {user_message}"
-        )
+        # استفاده از مدل خالص متنی
+        response = text_model.generate_content(f"تو دستیار هوشمند EcoCycle هستی. به فارسی پاسخ بده: {user_message}")
         
-        response = model.generate_content(prompt)
         return jsonify({'reply': response.text})
         
     except Exception as e:
-        return jsonify({'error': f"خطا در هوش مصنوعی: {str(e)}"}), 500
+        print(f"DEBUG CHAT ERROR: {str(e)}")
+        return jsonify({'error': f"خطای مدل متنی: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
+            return jsonify({'error': 'تصویری یافت نشد.'}), 400
         
         file = request.files['image']
-        if file.filename == '':
-            return jsonify({'error': 'فایلی انتخاب نشده است.'}), 400
-
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'target_image.jpg')
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
         if not API_KEY:
-            return jsonify({'error': 'کلید API در تنظیمات سرور یافت نشد.'}), 500
+            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
-        # باز کردن تصویر با PIL
+        # باز کردن تصویر
         img = Image.open(filepath)
 
-        # پرامپت دقیق برای پاسخ به ۴ سوال کلیدی شما با مدل پرو
-        prompt = """
-        این تصویر را با دقت بسیار بالا تحلیل کن و پاسخ را دقیقاً به زبان فارسی و با ساختار زیر ارائه بده:
-        1️⃣ این شیء چیست؟
-        2️⃣ کاربرد آن چیست؟
-        3️⃣ در کجا استفاده می‌شود؟
-        4️⃣ از چه موادی ساخته شده است؟
-        همچنین در پایان یک پیشنهاد کاربردی برای بازیافت یا کاهش ردپای کربن آن بنویس.
-        """
-
-        # ارسال همزمان تصویر و پرامپت به جمینای پرو
-        response = model.generate_content([prompt, img])
+        # پرامپت اختصاصی برای مدل Vision
+        prompt = "Analyze this image and tell me in Persian: 1. What is it? 2. Use? 3. Where used? 4. Material? and a recycling tip."
+        
+        # استفاده از مدل خالص تصویر (Vision)
+        response = vision_model.generate_content([prompt, img])
         
         return jsonify({'result': response.text})
 
     except Exception as e:
-        return jsonify({'error': f"خطای تحلیل تصویر: {str(e)}"}), 500
+        print(f"DEBUG ANALYZE ERROR: {str(e)}")
+        return jsonify({'error': f"خطای مدل تصویر: {str(e)}"}), 500
         
     finally:
         if filepath and os.path.exists(filepath):
