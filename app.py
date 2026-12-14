@@ -10,12 +10,13 @@ API_KEY = os.getenv("GEMINI_API_KEY")
 if API_KEY:
     genai.configure(api_key=API_KEY)
 
-# استفاده از مدل کلاسیک و بسیار پایدار gemini-pro
-# این مدل برای متن فوق‌العاده است و احتمال خطای 404 نداره
+# استفاده از مدل خالص، کلاسیک و اثبات‌شده‌ی gemini-pro
 model = genai.GenerativeModel('gemini-pro')
-
-# برای بخش تصویر، از مدل کلاسیک مخصوص Vision استفاده می‌کنیم
 vision_model = genai.GenerativeModel('gemini-pro-vision')
+
+UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 @app.route('/')
 def index():
@@ -29,44 +30,47 @@ def chat():
         
         if not user_message:
             return jsonify({'error': 'پیام خالی است.'}), 400
+            
         if not API_KEY:
-            return jsonify({'error': 'API Key Not Found!'}), 500
+            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
-        # استفاده از مدل کلاسیک متن
-        response = model.generate_content(user_message)
+        # فراخوانی مدل کلاسیک و خالص
+        response = model.generate_content(f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}")
         
-        if response.text:
+        if response and response.text:
             return jsonify({'reply': response.text})
         else:
-            return jsonify({'reply': "متاسفانه پاسخی دریافت نشد. مدل پاسخ خالی فرستاد."})
+            return jsonify({'reply': "پاسخی دریافت نشد."})
             
     except Exception as e:
-        return jsonify({'error': f"Error: {str(e)}"})
+        print(f"CHAT ERROR: {str(e)}")
+        return jsonify({'error': f"خطا: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'error': 'تصویری یافت نشد.'}), 400
+            return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
         
         file = request.files['image']
-        filepath = os.path.join('/tmp', 'analyze.jpg')
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
         if not API_KEY:
-            return jsonify({'error': 'API Key Not Found!'}), 500
+            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
         img = Image.open(filepath)
-        prompt = "Analyze this image for recycling: 1. What is it? 2. Use? 3. Material? 4. Recycling tip? (Answer in Persian)"
+        prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
         
-        # استفاده از مدل کلاسیک Vision
+        # استفاده از مدل خالص vision
         response = vision_model.generate_content([prompt, img])
         
         return jsonify({'result': response.text})
 
     except Exception as e:
-        return jsonify({'error': f"Error: {str(e)}"})
+        print(f"ANALYZE ERROR: {str(e)}")
+        return jsonify({'error': f"خطا: {str(e)}"}), 500
         
     finally:
         if filepath and os.path.exists(filepath):
