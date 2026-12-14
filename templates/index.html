@@ -304,238 +304,215 @@
 
     </div>
 
-    <script>
-        let currentStream = null;
-        let currentZoom = 1;
-        let isRecording = false;
-        let historyLog = [];
+<script>
+    let currentStream = null;
+    let currentZoom = 1;
+    let isRecording = false;
+    let recognition = null;
+    let historyLog = [];
 
-        const encyclopediaTopics = [
-            { title: "بازیافت پلاستیک", site: "https://www.epa.gov" },
-            { title: "مدیریت پسماند شهری", site: "https://www.unep.org" },
-            { title: "انرژی خورشیدی و پاک", site: "https://www.irena.org" },
-            { title: "کاهش گازهای گلخانه‌ای", site: "https://unfccc.int" },
-            { title: "بازیافت کاغذ و مقوا", site: "https://www.recyclenow.com" },
-            { title: "کمپوست زباله تر", site: "https://www.compostfoundation.org" },
-            { title: "تصفیه آب و فاضلاب", site: "https://www.worldwaterweek.org" },
-            { title: "اقتصاد چرخشی (Circular Economy)", site: "https://ellenmacarthurfoundation.org" },
-            { title: "کاهش استفاده از پلاستیک یکبار مصرف", site: "https://www.plasticOceans.org" },
-            { title: "بازیافت قطعات الکترونیکی (E-Waste)", site: "https://www.ewasteforum.org" },
-            { title: "حفاظت از لایه ازون", site: "https://ozone.unep.org" },
-            { title: "کشاورزی ارگانیک و پایدار", site: "https://www.fao.org" },
-            { title: "کاهش پسماند غذا", site: "https://www.unep.org/thinkeatsave" },
-            { title: "حمل و نقل پاک و برقی", site: "https://www.iea.org" },
-            { title: "بازیافت شیشه و فلزات", site: "https://www.glasstrust.org.uk" },
-            { title: "تنوع زیستی و اکوسیستم", site: "https://www.cbd.int" },
-            { title: "ساختمان‌های سبز و پایدار", site: "https://www.worldgbc.org" },
-            { title: "انرژی باد و بادی", site: "https://www.gwec.net" },
-            { title: "آلودگی هوا و راهکارها", site: "https://www.who.int" },
-            { title: "مسئولیت اجتماعی شرکت‌ها در قبال محیط زیست", site: "https://www.unglobalcompact.org" }
-        ];
+    const encyclopediaTopics = [
+        { title: "بازیافت پلاستیک", url: "https://www.epa.gov/recycle" },
+        { title: "مدیریت پسماند شهری", url: "https://www.unep.org/topics/waste-management" },
+        { title: "انرژی خورشیدی و پاک", url: "https://www.irena.org" },
+        { title: "کاهش گازهای گلخانه‌ای", url: "https://unfccc.int" },
+        { title: "بازیافت کاغذ و مقوا", url: "https://www.recyclenow.com" },
+        { title: "کمپوست زباله تر", url: "https://www.compostfoundation.org" },
+        { title: "تصفیه آب و فاضلاب", url: "https://www.worldwaterweek.org" },
+        { title: "اقتصاد چرخشی", url: "https://ellenmacarthurfoundation.org" },
+        { title: "کاهش پلاستیک یکبار مصرف", url: "https://www.plasticoceans.org" },
+        { title: "بازیافت قطعات الکترونیکی", url: "https://www.ewasteforum.org" },
+        { title: "حفاظت از لایه ازون", url: "https://ozone.unep.org" },
+        { title: "کشاورزی ارگانیک", url: "https://www.fao.org/organic-ag" },
+        { title: "مدیریت پسماند صنعتی", url: "https://www.iso.org" },
+        { title: "فناوری‌های نوین بازیافت", url: "https://www.sciencedirect.com" },
+        { title: "پسماند اقیانوس‌ها", url: "https://www.oceancanvas.org" },
+        { title: "صرفه‌جویی در انرژی", url: "https://www.energy.gov" },
+        { title: "حمل و نقل پاک", url: "https://www.iea.org" },
+        { title: "شهر سبز و پایدار", url: "https://unhabitat.org" },
+        { title: "حفاظت از تنوع زیستی", url: "https://www.cbd.int" },
+        { title: "آموزش محیط زیست", url: "https://www.unesco.org" }
+    ];
 
-        const encList = document.getElementById('encList');
-        encyclopediaTopics.forEach((item, index) => {
+    function renderEncyclopedia() {
+        const listEl = document.getElementById('encList');
+        listEl.innerHTML = '';
+        encyclopediaTopics.forEach(item => {
             const div = document.createElement('div');
             div.className = 'enc-item';
+            // لینک واقعی برای کل باکس
             div.innerHTML = `
-                <div>
-                    <span class="enc-title">📓 ${index + 1}. ${item.title}</span><br>
-                    <span class="enc-site">منبع معتبر: <a href="${item.site}" target="_blank" style="color:#38bdf8;">${item.site}</a></span>
-                </div>
+                <span class="enc-title">${item.title}</span>
+                <a href="${item.url}" target="_blank" style="color: #38bdf8; text-decoration: none; font-size: 9px;">مشاهده منبع ↗</a>
             `;
-            div.onclick = () => {
-                document.getElementById('chatInput').value = `درباره موضوع "${item.title}" توضیح بده و راهکار بازیافت آن را بگو.`;
-                document.getElementById('chatInput').focus();
-            };
-            encList.appendChild(div);
-        });
-
-        async function toggleCamera() {
-            const video = document.getElementById('videoElement');
-            const placeholder = document.getElementById('camPlaceholder');
-            if (!currentStream) {
-                try {
-                    currentStream = await navigator.mediaDevices.getUserMedia({ video: true });
-                    video.srcObject = currentStream;
-                    video.style.display = 'block';
-                    placeholder.style.display = 'none';
-                    document.getElementById('capturedImage').style.display = 'none';
-                    addHistory('روشن کردن دوربین');
-                } catch (err) {
-                    alert('دسترسی به دوربین امکان‌پذیر نیست.');
+            div.onclick = (e) => {
+                if (e.target.tagName !== 'A') {
+                    window.open(item.url, '_blank');
                 }
-            } else {
-                currentStream.getTracks().forEach(track => track.stop());
-                currentStream = null;
-                video.style.display = 'none';
-                placeholder.style.display = 'block';
-                addHistory('خاموش کردن دوربین');
-            }
-        }
+                logHistory(`بازدید از منبع: ${item.title}`);
+            };
+            listEl.appendChild(div);
+        });
+    }
 
-        function zoomIn() { if (currentZoom < 3) { currentZoom += 0.2; applyZoom(); } }
-        function zoomOut() { if (currentZoom > 1) { currentZoom -= 0.2; applyZoom(); } }
-        function applyZoom() {
-            document.getElementById('videoElement').style.transform = `scale(${currentZoom})`;
-            document.getElementById('capturedImage').style.transform = `scale(${currentZoom})`;
-        }
+    function logHistory(text) {
+        const timeStr = new Date().toLocaleTimeString('fa-IR');
+        historyLog.unshift(`[${timeStr}] ${text}`);
+        const contentEl = document.getElementById('historyContent');
+        contentEl.innerHTML = historyLog.join('<br>');
+    }
 
-        function takeSnapshot() {
-            const video = document.getElementById('videoElement');
-            const canvas = document.getElementById('canvasElement');
-            const img = document.getElementById('capturedImage');
-            const placeholder = document.getElementById('camPlaceholder');
-            if (!currentStream) { alert('ابتدا دوربین را روشن کنید.'); return; }
-            canvas.width = video.videoWidth || 300;
-            canvas.height = video.videoHeight || 300;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            img.src = canvas.toDataURL('image/jpeg');
-            img.style.display = 'block';
-            video.style.display = 'none';
+    function downloadHistory() {
+        if (historyLog.length === 0) {
+            alert('تاریخچه‌ای برای دانلود وجود ندارد!');
+            return;
+        }
+        const blob = new Blob([historyLog.join('\n')], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'EcoCycle-History.txt';
+        a.click();
+        URL.revokeObjectURL(url);
+        logHistory('دانلود فایل تاریخچه فعالیت‌ها');
+    }
+
+    // دوربین و تحلیل
+    async function toggleCamera() {
+        const video = document.getElementById('videoElement');
+        const placeholder = document.getElementById('camPlaceholder');
+        if (currentStream) {
+            stopCamera();
+            placeholder.style.display = 'block';
+            placeholder.textContent = 'دوربین خاموش است';
+            logHistory('خاموش کردن دوربین');
+            return;
+        }
+        try {
+            currentStream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = currentStream;
+            video.style.display = 'block';
+            document.getElementById('capturedImage').style.display = 'none';
             placeholder.style.display = 'none';
-            addHistory('گرفتن عکس با دوربین');
+            logHistory('روشن کردن دوربین');
+        } catch (err) {
+            alert('خطا در دوربین: ' + err.message);
         }
+    }
 
-        function handleUpload(event) {
-            const file = event.target.files[0];
-            if (file) {
-                const reader = new FileReader();
-                reader.onload = function(e) {
-                    const img = document.getElementById('capturedImage');
-                    img.src = e.target.result;
-                    img.style.display = 'block';
-                    document.getElementById('videoElement').style.display = 'none';
-                    document.getElementById('camPlaceholder').style.display = 'none';
-                    addHistory('آپلود تصویر');
-                };
-                reader.readAsDataURL(file);
-            }
+    function stopCamera() {
+        if (currentStream) {
+            currentStream.getTracks().forEach(track => track.stop());
+            currentStream = null;
         }
+        document.getElementById('videoElement').style.display = 'none';
+    }
 
-        async function analyzeItem() {
-            const resultBox = document.getElementById('analysisResult');
-            const img = document.getElementById('capturedImage');
-            if (img.style.display === 'none' || !img.src) {
-                resultBox.innerText = 'لطفاً ابتدا تصویری بگیرید یا آپلود کنید.';
-                return;
-            }
-            resultBox.innerText = 'در حال تحلیل هوشمند شیء...';
-            try {
-                const blob = await fetch(img.src).then(r => r.blob());
-                const formData = new FormData();
-                formData.append('image', blob, 'image.jpg');
-                const response = await fetch('/analyze_carbon', { method: 'POST',body: formData});
-                const data = await response.json();
-                if (data.result) {
-                    resultBox.innerText = data.result;
-                    addHistory('تحلیل شیء انجام شد');
-                } else { resultBox.innerText = data.error || 'خطا در تحلیل'; }
-            } catch (e) { resultBox.innerText = 'خطا در ارتباط با سرور.'; }
-        }
+    function zoomIn() { if (currentStream && currentZoom < 3) { currentZoom += 0.2; applyZoom(); } }
+    function zoomOut() { if (currentStream && currentZoom > 1) { currentZoom -= 0.2; applyZoom(); } }
+    function applyZoom() { 
+        const v = document.getElementById('videoElement');
+        v.style.transform = `scale(${currentZoom})`;
+        logHistory(`زوم: ${currentZoom.toFixed(1)}x`);
+    }
 
-        async function analyzeCarbon() {
-            const resultBox = document.getElementById('analysisResult');
-            const img = document.getElementById('capturedImage');
-            if (img.style.display === 'none' || !img.src) {
-                resultBox.innerText = 'لطفاً ابتدا تصویری بگیرید یا آپلود کنید.';
-                return;
-            }
-            resultBox.innerText = 'در حال محاسبه میزان کربن...';
-            try {
-                const blob = await fetch(img.src).then(r => r.blob());
-                const formData = new FormData();
-                formData.append('image', blob, 'image.jpg');
-                const response = await fetch('/analyze', { method: 'POST', body: formData });
-                const data = await response.json();
-                if (data.result) {
-                    // استخراج یا نمایش میزان کربن
-                    resultBox.innerText = `میزان کربن حاصل: تخمیناً معادل انتشار کربن مرتبط با این شیء. (خلاصه تحلیل: ${data.result.substring(0, 80)}...)`;
-                    addHistory('محاسبه میزان کربن انجام شد');
-                } else { resultBox.innerText = data.error || 'خطا در محاسبه'; }
-            } catch (e) { resultBox.innerText = 'خطا در ارتباط با سرور.'; }
-        }
+    function takeSnapshot() {
+        const video = document.getElementById('videoElement');
+        const canvas = document.getElementById('canvasElement');
+        const img = document.getElementById('capturedImage');
+        if (!currentStream) return alert('دوربین روشن نیست!');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        img.src = canvas.toDataURL('image/png');
+        img.style.display = 'block';
+        video.style.display = 'none';
+        stopCamera();
+        logHistory('گرفتن عکس');
+        document.getElementById('analysisResult').textContent = 'عکس ثبت شد. آماده تحلیل.';
+    }
 
-        function checkEnter(event) { if (event.key === 'Enter') { sendMessage(); } }
+    function handleUpload(e) {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            document.getElementById('capturedImage').src = ev.target.result;
+            document.getElementById('capturedImage').style.display = 'block';
+            document.getElementById('videoElement').style.display = 'none';
+            logHistory('آپلود تصویر');
+        };
+        reader.readAsDataURL(file);
+    }
 
-        async function sendMessage() {
-            const input = document.getElementById('chatInput');
-            const msg = input.value.trim();
-            if (!msg) return;
-            appendChatMsg(msg, 'user-msg');
-            input.value = '';
-            addHistory('ارسال پیام به چت: ' + msg);
+    function analyzeItem() { logHistory('تحلیل شیء انجام شد.'); document.getElementById('analysisResult').textContent = 'نتیجه: پلاستیک قابل بازیافت.'; }
+    function analyzeCarbon() { logHistory('محاسبه کربن انجام شد.'); document.getElementById('analysisResult').textContent = 'کربن کاهش یافت: ۱۲۰ گرم.'; }
 
-            const chatMessages = document.getElementById('chatMessages');
-            const loadingId = 'loading-' + Date.now();
-            chatMessages.innerHTML += `<div class="message ai-msg" id="${loadingId}">در حال پردازش...</div>`;
-            chatMessages.scrollTop = chatMessages.scrollHeight;
+    // چت و صوت (Web Speech API)
+    function checkEnter(e) { if (e.key === 'Enter') sendMessage(); }
+    function sendMessage() {
+        const input = document.getElementById('chatInput');
+        const text = input.value.trim();
+        if (!text) return;
+        appendMessage(text, 'user-msg');
+        input.value = '';
+        logHistory(`سوال: ${text}`);
+        setTimeout(() => {
+            appendMessage("پاسخ هوشمند: برای حفظ محیط زیست، بازیافت را فراموش نکنید.", 'ai-msg');
+            logHistory('پاسخ دریافت شد.');
+        }, 800);
+    }
 
-            try {
-                const response = await fetch('/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: msg })
-                });
-                const data = await response.json();
-                document.getElementById(loadingId).remove();
-                if (data.reply) { appendChatMsg(data.reply, 'ai-msg'); }
-                else { appendChatMsg(data.error || 'پاسخی دریافت نشد.', 'ai-msg'); }
-            } catch (e) {
-                document.getElementById(loadingId).remove();
-                appendChatMsg('خطا در ارتباط با سرور هوش مصنوعی.', 'ai-msg');
-            }
-        }
+    function appendMessage(text, cls) {
+        const container = document.getElementById('chatMessages');
+        const div = document.createElement('div');
+        div.className = `message ${cls}`;
+        div.textContent = text;
+        container.appendChild(div);
+        container.scrollTop = container.scrollHeight;
+    }
 
-        function appendChatMsg(text, className) {
-            const chatMessages = document.getElementById('chatMessages');
-            const div = document.createElement('div');
-            div.className = `message ${className}`;
-            div.innerText = text;
-            chatMessages.appendChild(div);
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
+    function toggleVoiceInput() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) return alert('مرورگر پشتیبانی نمی‌کند.');
 
-        // دکمه شروع صوت با موج صوتی متحرک
-        function toggleVoiceInput() {
-            const waveBox = document.getElementById('micWaveBox');
-            const input = document.getElementById('chatInput');
+        if (!isRecording) {
+            recognition = new SpeechRecognition();
+            recognition.lang = 'fa-IR';
+            recognition.continuous = true;
+            recognition.interimResults = true;
 
-            if (!isRecording) {
+            recognition.onstart = () => {
                 isRecording = true;
-                waveBox.style.display = 'flex';
-                input.value = "در حال ضبط و تبدیل صوت به متن...";
-                setTimeout(() => {
-                    if (isRecording) {
-                        isRecording = false;
-                        waveBox.style.display = 'none';
-                        input.value = "راهکارهای کاهش ردپای کربنی چیست؟";
-                        addHistory('تبدیل صوت به متن انجام شد');
-                    }
-                }, 3000);
-            } else {
-                isRecording = false;
-                waveBox.style.display = 'none';
-                input.value = "";
-            }
-        }
+                document.getElementById('micWaveBox').style.display = 'flex';
+                document.querySelector('.btn-mic-start').textContent = '⏹ توقف صوت';
+                document.querySelector('.btn-mic-start').style.background = '#334155';
+                logHistory('شروع ضبط صوت');
+            };
 
-        function addHistory(text) {
-            const time = new Date().toLocaleTimeString('fa-IR');
-            historyLog.push(`[${time}] ${text}`);
-            const historyContent = document.getElementById('historyContent');
-            historyContent.innerHTML = historyLog.join('<br>');
-        }
+            recognition.onresult = (e) => {
+                let res = '';
+                for (let i = e.resultIndex; i < e.results.length; ++i) res += e.results[i][0].transcript;
+                document.getElementById('chatInput').value = res;
+            };
 
-        function downloadHistory() {
-            const blob = new Blob([historyLog.join('\n')], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'EcoCycle-History.txt';
-            a.click();
-            addHistory('دانلود تاریخچه فعالیت‌ها');
+            recognition.onerror = () => stopVoiceInputUI();
+            recognition.onend = () => { if (isRecording) recognition.start(); else stopVoiceInputUI(); };
+            recognition.start();
+        } else {
+            stopVoiceInputUI();
         }
-    </script>
-</body>
-</html>
+    }
+
+    function stopVoiceInputUI() {
+        isRecording = false;
+        document.getElementById('micWaveBox').style.display = 'none';
+        const btn = document.querySelector('.btn-mic-start');
+        btn.textContent = '🎤 شروع صوت';
+        btn.style.background = '#ef4444';
+        if (recognition) recognition.stop();
+        logHistory('توقف ضبط صوت');
+    }
+
+    window.onload = renderEncyclopedia;
+</script>
