@@ -3,490 +3,568 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EcoCycle Global</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <title>EcoCycle Global - Ultimate Edition</title>
     <style>
         :root {
-            --bg-color: #0a192f;
-            --glass-bg: rgba(10, 25, 47, 0.75);
-            --glass-border: #ff4d4d; /* کادر قرمز روشن برای همه بخش‌ها */
+            --deep-blue: rgba(10, 25, 47, 0.85);
+            --glass: rgba(255, 255, 255, 0.1);
+            --glass-border: rgba(255, 255, 255, 0.2);
             --light-red: #ff4d4d;
             --light-green: #2ecc71;
             --light-blue: #3498db;
             --light-purple: #9b59b6;
-            --light-pink: #ff85a2;
+            --light-pink: #ff80bf;
             --light-yellow: #f1c40f;
-            --glass-green: rgba(46, 204, 113, 0.3);
-            --glass-blue: rgba(52, 152, 219, 0.3);
         }
 
+        * { box-sizing: border-box; transition: all 0.2s ease; }
+
         body {
+            background: linear-gradient(135deg, #0f172a, #1e293b);
+            color: white;
+            font-family: 'Tahoma', sans-serif;
             margin: 0;
             padding: 10px;
-            font-family: 'Tahoma', sans-serif;
-            background: linear-gradient(135deg, #050b14 0%, #0a192f 100%);
-            color: white;
             height: 100vh;
-            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
             overflow: hidden;
         }
 
-        /* Header A4 Landscape Style */
+        /* --- HEADER --- */
         header {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 8px 15px;
-            background: rgba(0, 0, 0, 0.4);
-            border: 1px solid var(--light-red);
-            border-radius: 8px;
+            padding: 10px 20px;
+            background: var(--glass);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--glass-border);
+            border-radius: 15px;
             margin-bottom: 10px;
-            font-size: 0.9em;
         }
+        .h-left { color: var(--light-red); font-size: 14px; font-weight: bold; }
+        .h-center { color: var(--light-green); font-weight: bold; font-size: 18px; }
+        .h-right { color: var(--light-red); font-size: 14px; font-weight: bold; }
 
-        .header-center { color: var(--light-green); font-weight: bold; font-size: 1.2em; }
-        .header-left { color: var(--light-red); font-weight: bold; }
-        .header-right { color: var(--light-red); font-weight: bold; }
-
-        /* A4 Landscape Grid Layout (4 Boxes) */
-        .a4-container {
+        /* --- MAIN GRID --- */
+        .main-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
-            grid-template-rows: 1fr 1fr;
+            grid-template-rows: 1.3fr 1fr;
             gap: 12px;
-            height: calc(100vh - 75px);
-            width: 100%;
-            box-sizing: border-box;
+            flex-grow: 1;
+            overflow: hidden;
         }
 
-        /* Glass Card with Red Border */
         .card {
-            background: var(--glass-bg);
-            backdrop-filter: blur(12px);
+            background: var(--deep-blue);
+            backdrop-filter: blur(15px);
             border: 2px solid var(--light-red);
-            border-radius: 12px;
+            border-radius: 20px;
             padding: 12px;
-            box-shadow: 0 8px 32px 0 rgba(255, 77, 77, 0.15);
             display: flex;
             flex-direction: column;
+            position: relative;
             overflow: hidden;
-            box-sizing: border-box;
         }
 
-        .card h2 {
-            font-size: 1em;
-            border-bottom: 1px solid var(--light-red);
-            padding-bottom: 5px;
-            margin: 0 0 8px 0;
-            color: var(--light-red);
-        }
-
-        .scrollable-content {
-            flex: 1;
+        .scrollable {
             overflow-y: auto;
-            padding-right: 5px;
+            scrollbar-width: thin;
+            scrollbar-color: var(--light-blue) transparent;
         }
 
-        .scrollable-content::-webkit-scrollbar { width: 5px; }
-        .scrollable-content::-webkit-scrollbar-thumb { background: var(--light-red); border-radius: 5px; }
-
-        /* --- 1. ANALYSIS SECTION (Top Right) --- */
-        .analysis-box { display: flex; flex-direction: column; height: 100%; }
-        #camera-viewport {
+        /* --- 1. ANALYSIS SECTION --- */
+        .analysis-card { grid-column: 1; grid-row: 1; }
+        .image-container {
             width: 100%;
-            aspect-ratio: 16/9;
-            max-height: 150px;
+            max-width: 170px;
+            height: 170px;
+            margin: 0 auto;
             background: #000;
-            border-radius: 8px;
+            border-radius: 12px;
             overflow: hidden;
             position: relative;
+            border: 2px solid var(--light-blue);
             display: flex;
-            justify-content: center;
             align-items: center;
-            border: 1px solid var(--light-blue);
+            justify-content: center;
+            aspect-ratio: 1/1;
         }
-        #camera-viewport video, #camera-viewport img { width: 100%; height: 100%; object-fit: cover; }
-        .placeholder-text { position: absolute; color: white; font-size: 0.9em; }
+        #preview-img, #camera-preview { width: 100%; height: 100%; object-fit: cover; }
+        .placeholder-text { position: absolute; color: #888; font-size: 12px; text-align: center; }
 
-        .camera-controls {
+        .btn-row {
+            display: flex;
+            width: 100%;
+            gap: 4px;
+            margin: 8px 0;
+        }
+        .btn-row button {
+            flex: 1;
+            height: 36px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            color: white;
+        }
+        .btn-row button:hover { transform: translateY(-2px); filter: brightness(1.2); }
+
+        .btn-cam-on { background: var(--light-blue); }
+        .btn-zoom { background: var(--light-purple); }
+        .btn-capture { background: var(--light-blue); }
+        .btn-cam-off { background: var(--light-blue); }
+        .btn-upload { background: var(--light-green); }
+
+        .ai-info-box {
+            flex-grow: 1;
+            background: rgba(0,0,0,0.4);
+            border-radius: 10px;
+            padding: 8px;
+            font-size: 12px;
+            border: 1px solid var(--glass-border);
+            line-height: 1.4;
+        }
+
+        .action-btns {
+            display: flex;
+            gap: 8px;
+            margin-top: 6px;
+        }
+        .action-btns button {
+            flex: 1;
+            padding: 8px;
+            border-radius: 10px;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        .btn-analyze { background: var(--light-green); color: white; }
+        .btn-carbon { background: var(--light-pink); color: white; }
+
+        /* --- 2. CHAT SECTION --- */
+        .chat-card { grid-column: 2; grid-row: 1; }
+        .chat-display {
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 5px;
+        }
+        .msg { padding: 8px 12px; border-radius: 12px; max-width: 85%; font-size: 13px; line-height: 1.4; }
+        .msg-user { background: rgba(46, 204, 113, 0.25); border: 1px solid var(--light-green); align-self: flex-start; }
+        .msg-bot { background: rgba(52, 152, 219, 0.25); border: 1px solid var(--light-blue); align-self: flex-end; }
+
+        .chat-input-container {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-top: 6px;
+        }
+        .chat-input-container input {
+            flex-grow: 1;
+            padding: 10px 14px;
+            border-radius: 20px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.08);
+            color: white;
+            font-size: 13px;
+        }
+        #voice-bar {
+            width: 100%;
+            height: 8px;
+            background: linear-gradient(90deg, transparent, var(--light-red), transparent);
+            border-radius: 4px;
+            display: none;
+            margin-top: 4px;
+            animation: pulse 0.5s infinite alternate;
+        }
+        @keyframes pulse { from { opacity: 0.3; } to { opacity: 1; } }
+
+        .mic-btn { background: var(--light-red); width: 38px; height: 38px; border-radius: 50%; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .send-btn { background: var(--light-green); width: 42px; height: 38px; border-radius: 10px; border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; color: white; }
+
+        /* --- 3. ENCYCLOPEDIA SECTION --- */
+        .encyclopedia-card { grid-column: 1; grid-row: 2; }
+        .encyclopedia-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            margin-top: 5px;
+        }
+        .encyclopedia-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 6px;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 11px;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+        .encyclopedia-item:hover { background: rgba(255,255,255,0.15); border-color: var(--light-blue); }
+
+        /* --- 4. HISTORY SECTION --- */
+        .history-card { grid-column: 2; grid-row: 2; }
+        .history-top-bar {
             display: flex;
             justify-content: space-between;
-            gap: 4px;
-            margin-top: 6px;
-        }
-
-        button {
-            border: none;
-            border-radius: 5px;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            display: flex;
             align-items: center;
-            justify-content: center;
-            font-weight: bold;
-            font-size: 0.8em;
-            padding: 6px;
-        }
-        button:hover { transform: translateY(-2px); filter: brightness(1.2); }
-
-        .btn-blue { background-color: var(--light-blue); color: white; flex: 1; }
-        .btn-purple { background-color: var(--light-purple); color: white; width: 30px; }
-        .btn-green { background-color: var(--light-green); color: white; flex: 1; }
-        .btn-red { background-color: var(--light-red); color: white; }
-        .btn-pink { background-color: var(--light-pink); color: white; flex: 1; }
-        .btn-yellow { background-color: var(--light-yellow); color: black; flex: 1; }
-        .btn-green-solid { background-color: var(--light-green); color: white; flex: 1; }
-
-        .ai-question-box {
-            width: 100%;
-            margin-top: 6px;
-            background: rgba(0,0,0,0.4);
-            border-radius: 6px;
-            padding: 8px;
-            font-size: 0.8em;
-            line-height: 1.4;
-            box-sizing: border-box;
-        }
-
-        .action-buttons { display: flex; gap: 6px; margin-top: 6px; }
-
-        /* --- 2. CHAT SECTION (Top Left) --- */
-        .chat-box { display: flex; flex-direction: column; height: 100%; }
-        #chat-display {
-            flex: 1;
-            overflow-y: auto;
-            background: rgba(0,0,0,0.3);
-            border-radius: 8px;
-            padding: 8px;
-            margin-bottom: 8px;
-            font-size: 0.85em;
-        }
-        .msg { padding: 6px 10px; border-radius: 8px; margin-bottom: 6px; max-width: 85%; }
-        .msg-user { background: var(--glass-green); align-self: flex-start; text-align: right; }
-        .msg-ai { background: var(--glass-blue); align-self: flex-end; text-align: right; }
-
-        .chat-input-area { display: flex; gap: 5px; position: relative; align-items: center; }
-        #chat-input {
-            flex: 1;
-            background: rgba(255,255,255,0.1);
-            border: 1px solid var(--light-red);
-            border-radius: 15px;
-            padding: 8px 12px;
-            color: white;
-            font-size: 0.85em;
-        }
-        
-        /* Voice Visualizer Modal/Bar inside Chat */
-        #voice-viz-container {
-            display: none;
-            align-items: center;
-            gap: 5px;
-            background: rgba(255, 0, 0, 0.2);
-            border: 1px solid var(--light-red);
-            border-radius: 8px;
-            padding: 5px;
             margin-bottom: 6px;
         }
-        canvas.voice-canvas {
-            width: 100%;
-            height: 35px;
-            background: #000;
-            border-radius: 4px;
-        }
-
-        /* --- 3. ENCYCLOPEDIA SECTION (Bottom Right) --- */
-        .wiki-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 6px;
-        }
-        .wiki-item {
-            background: rgba(255,255,255,0.05);
-            padding: 6px;
-            border-radius: 6px;
-            font-size: 0.75em;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            border: 1px solid rgba(255,255,255,0.1);
-            cursor: pointer;
-            transition: 0.2s;
-        }
-        .wiki-item:hover { background: rgba(255,77,77,0.2); border-color: var(--light-red); }
-
-        /* --- 4. HISTORY SECTION (Bottom Left) --- */
-        .history-controls { display: flex; gap: 8px; margin-bottom: 8px; }
-        .history-content {
-            background: rgba(0,0,0,0.3);
-            border-radius: 8px;
-            padding: 8px;
-            font-size: 0.85em;
-            flex: 1;
-            overflow-y: auto;
-        }
-
-        /* Help Modal */
-        .help-modal {
-            display: none;
-            position: fixed;
-            top: 50%; left: 50%; transform: translate(-50%, -50%);
-            background: var(--bg-color);
-            border: 2px solid var(--light-yellow);
-            padding: 15px;
-            z-index: 100;
-            border-radius: 10px;
-            width: 280px;
-            font-size: 0.85em;
-        }
+        .btn-help { background: var(--light-yellow); color: #000; border: none; padding: 4px 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; }
+        .btn-download { background: var(--light-green); color: #fff; border: none; padding: 4px 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; }
+        .history-list { font-size: 12px; display: flex; flex-direction: column; gap: 5px; }
+        .history-item { background: rgba(0,0,0,0.3); padding: 6px 8px; border-radius: 8px; border-right: 3px solid var(--light-yellow); }
     </style>
 </head>
 <body>
 
 <header>
-    <div class="header-left">سازنده و مدیریت این پروژه : مرتیا شعبانی خاکی</div>
-    <div class="header-center">EcoCycle جهان</div>
-    <div class="header-right">بزرگترین ابر EcoCycle جهان!</div>
+    <div class="h-left">سازنده و مدیریت این پروژه: مرتیا شعبانی خاکی</div>
+    <div class="h-center">EcoCycle جهان</div>
+    <div class="h-right">بزرگترین ابر EcoCycle جهان!</div>
 </header>
 
-<div class="a4-container">
+<div class="main-grid">
     
-    <!-- 1. ANALYSIS SECTION (Top Right) -->
-    <div class="card">
-        <h2><i class="fas fa-microscope"></i> بخش تحلیل</h2>
-        <div class="scrollable-content">
-            <div id="camera-viewport">
-                <div class="placeholder-text">چیزی در اینجا قرار دهید!!!</div>
-                <video id="video" autoplay playsinline style="display:none;"></video>
-                <img id="captured-image" style="display:none;">
-            </div>
-
-            <div class="camera-controls">
-                <button class="btn-blue" onclick="startCamera()"><i class="fas fa-video"></i></button>
-                <button class="btn-purple" onclick="zoom(1)"><i class="fas fa-plus"></i></button>
-                <button class="btn-purple" onclick="zoom(-1)"><i class="fas fa-minus"></i></button>
-                <button class="btn-blue" onclick="takePhoto()"><i class="fas fa-camera"></i></button>
-                <button class="btn-blue" onclick="stopCamera()"><i class="fas fa-video-slash"></i></button>
-                <button class="btn-green" onclick="document.getElementById('file-input').click()"><i class="fas fa-upload"></i></button>
-                <input type="file" id="file-input" style="display:none;" accept="image/*">
-            </div>
-
-            <div class="ai-question-box" id="ai-results">
-                ۱- این شئ چیست؟<br>۲- چطور بازیافت میشود؟<br>۳- کجا کاربرد دارد؟<br>۴- از چه موادی ساخته شده است؟
-            </div>
-
-            <div class="action-buttons">
-                <button class="btn-green-solid" onclick="analyzeObject()"><i class="fas fa-search"></i> تحلیل شئ</button>
-                <button class="btn-pink" onclick="analyzeCarbon()"><i class="fas fa-leaf"></i> میزان کربن</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 2. CHAT SECTION (Top Left) -->
-    <div class="card">
-        <h2><i class="fas fa-comments"></i> بخش چت</h2>
-        <div id="chat-display">
-            <div class="msg msg-ai">سلام! دستیار هوشمند EcoCycle آماده پاسخگویی است. سوالات خود را از هوش مصنوعی بپرسید!</div>
+    <!-- 1. ANALYSIS SECTION -->
+    <div class="card analysis-card">
+        <div style="font-size: 12px; font-weight: bold; color: var(--light-blue); margin-bottom: 5px;">🔍 بخش تحلیل پسماند</div>
+        <div class="image-container" id="drop-zone">
+            <img id="preview-img" src="" alt="" style="display:none;">
+            <video id="camera-preview" autoplay playsinline style="display:none;"></video>
+            <span class="placeholder-text" id="placeholder-text">چیزی در اینجا قرار دهید!!!</span>
+            <canvas id="camera-canvas" style="display:none;"></canvas>
         </div>
         
-        <div id="voice-viz-container">
-            <span style="font-size:0.75em; color:var(--light-red);">در حال ضبط صدا...</span>
-            <canvas id="voice-canvas" class="voice-canvas"></canvas>
-            <button class="btn-red" style="padding: 4px 8px; font-size:0.7em;" onclick="stopVoice()">توقف</button>
+        <div class="btn-row">
+            <button class="btn-cam-on" id="cam-on-btn" title="روشن کردن دوربین">📷 روشن</button>
+            <button class="btn-zoom" id="zoom-in">🔍+</button>
+            <button class="btn-zoom" id="zoom-out">🔍-</button>
+            <button class="btn-capture" id="capture-btn" title="عکس گرفتن">📸 عکس</button>
+            <button class="btn-cam-off" id="cam-off-btn" title="خاموش کردن">⏹️ خاموش</button>
+            <button class="btn-upload" id="upload-btn" title="آپلود عکس">📤 آپلود</button>
+            <input type="file" id="photo-upload" accept="image/*" hidden>
         </div>
 
-        <div class="chat-input-area">
-            <input type="text" id="chat-input" placeholder="چیزی از هوش مصنوعی بپرسید!">
-            <button class="btn-red" style="width:38px; height:34px;" onclick="startVoice()"><i class="fas fa-microphone"></i></button>
-            <button class="btn-green-solid" style="width:42px; height:34px;" onclick="sendMessage()"><i class="fas fa-rocket"></i></button>
+        <div class="scrollable ai-info-box" id="analysis-result">
+            پاسخ هوش مصنوعی به این موارد:<br>
+            1- این شئ چیست؟<br>
+            2- چطور بازیافت میشود؟<br>
+            3- کجا کاربرد دارد؟<br>
+            4- از چه موادی ساخته شده است؟
         </div>
-    </div>
 
-    <!-- 3. ENCYCLOPEDIA SECTION (Bottom Right) -->
-    <div class="card">
-        <h2><i class="fas fa-book"></i> بخش دانشنامه</h2>
-        <div class="scrollable-content">
-            <div class="wiki-grid" id="wiki-grid"></div>
-        </div>
-    </div>
-
-    <!-- 4. HISTORY SECTION (Bottom Left) -->
-    <div class="card">
-        <h2><i class="fas fa-history"></i> بخش تاریخچه</h2>
-        <div class="history-controls">
-            <button class="btn-yellow" onclick="alertHelp()"><i class="fas fa-question-circle"></i> راهنما</button>
-            <button class="btn-green-solid" onclick="downloadHistory()"><i class="fas fa-download"></i> دانلود تاریخچه</button>
-        </div>
-        <div class="history-content scrollable-content">
-            تاریخچه فعالیت‌ها و تحلیل‌های انجام شده در اینجا ثبت می‌شود...
+        <div class="action-btns">
+            <button class="btn-analyze" id="btn-analyze">⚙️ تحلیل شئ</button>
+            <button class="btn-carbon" id="btn-carbon">🧪 میزان کربن حاصل</button>
         </div>
     </div>
 
-</div>
+    <!-- 2. CHAT SECTION -->
+    <div class="card chat-card">
+        <div style="font-size: 12px; font-weight: bold; color: var(--light-green); margin-bottom: 5px;">💬 بخش چت با هوش مصنوعی</div>
+        <div class="chat-display scrollable" id="chat-container">
+            <div class="msg msg-bot">سلام! دستیار هوشمند EcoCycle آماده پاسخگویی است. سوالات خود را از هوش مصنوعی بپرسید!</div>
+        </div>
+        <div id="voice-bar"></div>
+        <div class="chat-input-container">
+            <input type="text" id="user-input" placeholder="چیزی از هوش مصنوعی بپرسید!">
+            <button class="mic-btn" id="mic-btn" title="ضبط صوت">🎤</button>
+            <button class="send-btn" id="send-button" title="ارسال">🚀</button>
+        </div>
+    </div>
 
-<!-- Help Modal -->
-<div id="help-modal" class="help-modal">
-    <h3 style="color:var(--light-yellow); margin-top:0;">راهنمای اپلیکیشن</h3>
-    <p>1. بخش تحلیل: امکان استفاده از دوربین، زوم، آپلود تصویر و تحلیل هوشمند.</p>
-    <p>2. بخش چت: پرسش و پاسخ متنی و صوتی با نوسان‌سنج قرمز رنگ.</p>
-    <p>3. بخش دانشنامه: دسترسی به موضوعات و مقالات مرتبط.</p>
-    <p>4. بخش تاریخچه: مشاهده و دانلود گزارش‌ها.</p>
-    <button class="btn-blue" style="width:100%; margin-top:10px;" onclick="document.getElementById('help-modal').style.display='none'">بستن</button>
+    <!-- 3. ENCYCLOPEDIA SECTION -->
+    <div class="card encyclopedia-card">
+        <div style="font-size: 12px; font-weight: bold; color: var(--light-yellow); display:flex; justify-content:space-between;">
+            <span>📚 بخش دانشنامه</span>
+            <span style="font-size: 10px; color: #aaa;">با کلیک روی موضوع، متن به چت منتقل می‌شود</span>
+        </div>
+        <div class="encyclopedia-grid scrollable" id="encyclopedia-list"></div>
+    </div>
+
+    <!-- 4. HISTORY SECTION -->
+    <div class="card history-card">
+        <div class="history-top-bar">
+            <span style="font-size: 12px; font-weight: bold; color: var(--light-purple);">📜 بخش تاریخچه و راهنما</span>
+            <div style="display:flex; gap: 5px;">
+                <button class="btn-help" id="help-btn">❓ راهنما</button>
+                <button class="btn-download" id="download-history">📥 دانلود تاریخچه</button>
+            </div>
+        </div>
+        <div class="history-list scrollable" id="history-list">
+            <div class="history-item">سیستم آماده به کار است.</div>
+        </div>
+    </div>
+
 </div>
 
 <script>
-    // --- Camera & Photo Logic ---
-    let stream = null;
-    const video = document.getElementById('video');
-    const capturedImg = document.getElementById('captured-image');
+    // --- ENCYCLOPEDIA 20 TOPICS ---
+    const topics = [
+        {name: "پلاستیک", link: "https://fa.wikipedia.org/wiki/پلاستیک"},
+        {name: "کاغذ", link: "https://fa.wikipedia.org/wiki/کاغذ"},
+        {name: "شیشه", link: "https://fa.wikipedia.org/wiki/شیشه"},
+        {name: "فلز", link: "https://fa.wikipedia.org/wiki/فلز"},
+        {name: "چوب", link: "https://fa.wikipedia.org/wiki/چوب"},
+        {name: "بازیافت", link: "https://fa.wikipedia.org/wiki/بازیافت"},
+        {name: "کربن سیاه", link: "https://fa.wikipedia.org/wiki/کربن_سیاه"},
+        {name: "مدیریت پسماند", link: "https://fa.wikipedia.org/wiki/مدیریت_پسماند"},
+        {name: "محیط زیست", link: "https://fa.wikipedia.org/wiki/محیط_زیست"},
+        {name: "انرژی پاک", link: "https://fa.wikipedia.org/wiki/انرژی_تجدیدپذیر"},
+        {name: "آب", link: "https://fa.wikipedia.org/wiki/آب"},
+        {name: "خاک", link: "https://fa.wikipedia.org/wiki/خاک"},
+        {name: "جو زمین", link: "https://fa.wikipedia.org/wiki/جو_(زمین)"},
+        {name: "فناوری سبز", link: "https://fa.wikipedia.org/wiki/فناوری_سبز"},
+        {name: "کمپوست", link: "https://fa.wikipedia.org/wiki/کمپوست"},
+        {name: "پالایش", link: "https://fa.wikipedia.org/wiki/پالایش"},
+        {name: "بوم‌سازگان", link: "https://fa.wikipedia.org/wiki/بوم‌سازگان"},
+        {name: "انرژی خورشیدی", link: "https://fa.wikipedia.org/wiki/انرژی_خورشیدی"},
+        {name: "انرژی بادی", link: "https://fa.wikipedia.org/wiki/انرژی_بادی"},
+        {name: "زمین", link: "https://fa.wikipedia.org/wiki/زمین"}
+    ];
 
-    async function startCamera() {
+    const encList = document.getElementById('encyclopedia-list');
+    topics.forEach(t => {
+        const div = document.createElement('div');
+        div.className = 'encyclopedia-item';
+        div.innerHTML = `<span>📝</span><span>${t.name}</span><a href="${t.link}" target="_blank" style="font-size:9px; color:var(--light-blue); text-decoration:none;" onclick="event.stopPropagation()">[لینک]</a>`;
+        div.onclick = () => {
+            document.getElementById('user-input').value = `توضیح کامل درباره ${t.name} بده.`;
+            document.getElementById('user-input').focus();
+        };
+        encList.appendChild(div);
+    });
+
+    // --- CHAT & VOICE ---
+    const chatContainer = document.getElementById('chat-container');
+    const userInput = document.getElementById('user-input');
+    const sendButton = document.getElementById('send-button');
+    const micBtn = document.getElementById('mic-btn');
+    const voiceBar = document.getElementById('voice-bar');
+    const historyList = document.getElementById('history-list');
+
+    let historyLogs = [];
+
+    function addHistory(userText, botText) {
+        historyLogs.push({user: userText, bot: botText, time: new Date().toLocaleTimeString('fa-IR')});
+        const item = document.createElement('div');
+        item.className = 'history-item';
+        item.innerHTML = `<b>کاربر:</b> ${userText}<br><b>هوش مصنوعی:</b> ${botText}`;
+        historyList.appendChild(item);
+        historyList.scrollTop = historyList.scrollHeight;
+    }
+
+    async function sendChat() {
+        const txt = userInput.value.trim();
+        if (!txt) return;
+        appendMsg(txt, 'user');
+        userInput.value = '';
+
         try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: true });
-            video.srcObject = stream;
-            video.style.display = 'block';
-            capturedImg.style.display = 'none';
-            document.querySelector('.placeholder-text').style.display = 'none';
-        } catch (err) {
-            alert("خطا در دسترسی به دوربین");
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({message: txt})
+            });
+            const data = await res.json();
+            const reply = data.response || "پاسخی دریافت نشد.";
+            appendMsg(reply, 'bot');
+            addHistory(txt, reply);
+        } catch(e) {
+            appendMsg("خطا در ارتباط با سرور.", 'bot');
         }
     }
 
-    function stopCamera() {
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-            video.style.display = 'none';
-            document.querySelector('.placeholder-text').style.display = 'block';
-        }
+    sendButton.onclick = sendChat;
+    userInput.onkeypress = (e) => { if(e.key === 'Enter') sendChat(); };
+
+    function appendMsg(text, sender) {
+        const div = document.createElement('div');
+        div.className = `msg msg-${sender}`;
+        div.innerText = text;
+        chatContainer.appendChild(div);
+        chatContainer.scrollTop = chatContainer.scrollHeight;
     }
 
-    function takePhoto() {
-        if (!stream) { alert("دوربین روشن نیست!"); return; }
-        const canvas = document.createElement('canvas');
-        canvas.width = video.videoWidth || 640;
-        canvas.height = video.videoHeight || 480;
-        canvas.getContext('2d').drawImage(video, 0, 0);
-        capturedImg.src = canvas.toDataURL('image/png');
-        capturedImg.style.display = 'block';
-        video.style.display = 'none';
+    // Web Speech API
+    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if(SpeechRec) {
+        const rec = new SpeechRec();
+        rec.lang = 'fa-IR';
+        rec.continuous = true;
+        rec.interimResults = true;
+        let recording = false;
+
+        micBtn.onclick = () => {
+            if(recording) {
+                rec.stop();
+                recording = false;
+                micBtn.style.background = 'var(--light-red)';
+                voiceBar.style.display = 'none';
+            } else {
+                rec.start();
+                recording = true;
+                micBtn.style.background = 'var(--light-green)';
+                voiceBar.style.display = 'block';
+            }
+        };
+
+        rec.onresult = (e) => {
+            let interim = '';
+            let final = '';
+            for(let i = e.resultIndex; i < e.results.length; ++i) {
+                if(e.results[i].isFinal) final += e.results[i][0].transcript;
+                else interim += e.results[i][0].transcript;
+            }
+            if(final) userInput.value += (userInput.value ? ' ' : '') + final;
+        };
+
+        rec.onerror = () => {
+            recording = false;
+            micBtn.style.background = 'var(--light-red)';
+            voiceBar.style.display = 'none';
+        };
+    } else {
+        micBtn.onclick = () => alert("مرورگر شما از صوت پشتیبانی نمی‌کند.");
     }
 
-    function zoom(val) {
-        let currentScale = video.style.transform ? parseFloat(video.style.transform.replace('scale(', '').replace(')', '')) : 1;
-        let newScale = Math.max(1, currentScale + (val * 0.1));
-        video.style.transform = `scale(${newScale})`;
-    }
+    // --- ANALYSIS & CAMERA ---
+    let selectedFile = null;
+    let videoStream = null;
+    const previewImg = document.getElementById('preview-img');
+    const cameraPreview = document.getElementById('camera-preview');
+    const placeholderText = document.getElementById('placeholder-text');
+    const photoUpload = document.getElementById('photo-upload');
+    const analysisResult = document.getElementById('analysis-result');
 
-    document.getElementById('file-input').addEventListener('change', function(e) {
+    document.getElementById('upload-btn').onclick = () => photoUpload.click();
+    photoUpload.onchange = (e) => {
         const file = e.target.files[0];
-        if (file) {
+        if(file) {
+            selectedFile = file;
+            stopCam();
             const reader = new FileReader();
-            reader.onload = (event) => {
-                capturedImg.src = event.target.result;
-                capturedImg.style.display = 'block';
-                video.style.display = 'none';
-                document.querySelector('.placeholder-text').style.display = 'none';
+            reader.onload = (evt) => {
+                previewImg.src = evt.target.result;
+                previewImg.style.display = 'block';
+                placeholderText.style.display = 'none';
             };
             reader.readAsDataURL(file);
         }
-    });
+    };
 
-    // --- Chat Logic ---
-    const chatInput = document.getElementById('chat-input');
-    const chatDisplay = document.getElementById('chat-display');
-
-    chatInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') sendMessage();
-    });
-
-    function sendMessage() {
-        const text = chatInput.value.trim();
-        if (!text) return;
-
-        const userDiv = document.createElement('div');
-        userDiv.className = 'msg msg-user';
-        userDiv.innerText = text;
-        chatDisplay.appendChild(userDiv);
-        chatInput.value = '';
-        chatDisplay.scrollTop = chatDisplay.scrollHeight;
-
-        setTimeout(() => {
-            const aiDiv = document.createElement('div');
-            aiDiv.className = 'msg msg-ai';
-            aiDiv.innerText = "پاسخ هوش مصنوعی به: " + text;
-            chatDisplay.appendChild(aiDiv);
-            chatDisplay.scrollTop = chatDisplay.scrollHeight;
-        }, 800);
-    }
-
-    // --- Voice Recording & Red Visualizer Logic ---
-    let mediaRecorder;
-    let audioChunks = [];
-    let vizInterval;
-
-    async function startVoice() {
-        const vizContainer = document.getElementById('voice-viz-container');
-        vizContainer.style.display = 'flex';
-        
-        // Setup Red Canvas Visualizer
-        const canvas = document.getElementById('voice-canvas');
-        const ctx = canvas.getContext('2d');
-        
-        vizInterval = setInterval(() => {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            ctx.fillStyle = '#ff4d4d';
-            for (let i = 0; i < 20; i++) {
-                let h = Math.random() * 25 + 5;
-                ctx.fillRect(i * 15, canvas.height - h, 10, h);
-            }
-        }, 100);
-
+    document.getElementById('cam-on-btn').onclick = async () => {
         try {
-            const streamAudio = await navigator.mediaDevices.getUserMedia({ audio: true });
-            mediaRecorder = new MediaRecorder(streamAudio);
-            mediaRecorder.ondataavailable = event => audioChunks.push(event.data);
-            mediaRecorder.onstop = () => {
-                chatInput.value = "[صوت ضبط شده و آماده ارسال]";
-            };
-            mediaRecorder.start();
-        } catch (err) {
-            console.log("Mic access simulated");
+            videoStream = await navigator.mediaDevices.getUserMedia({video: true});
+            cameraPreview.srcObject = videoStream;
+            cameraPreview.style.display = 'block';
+            previewImg.style.display = 'none';
+            placeholderText.style.display = 'none';
+        } catch(err) {
+            alert("دسترسی به دوربین مقدور نیست.");
+        }
+    };
+
+    function stopCam() {
+        if(videoStream) {
+            videoStream.getTracks().forEach(t => t.stop());
+            videoStream = null;
+            cameraPreview.style.display = 'none';
         }
     }
 
-    function stopVoice() {
-        clearInterval(vizInterval);
-        document.getElementById('voice-viz-container').style.display = 'none';
-        if (mediaRecorder && mediaRecorder.state !== 'inactive') {
-            mediaRecorder.stop();
+    document.getElementById('cam-off-btn').onclick = stopCam;
+
+    document.getElementById('capture-btn').onclick = () => {
+        if(!videoStream) {
+            alert("دوربین روشن نیست!");
+            return;
         }
+        const canvas = document.getElementById('camera-canvas');
+        canvas.width = cameraPreview.videoWidth || 300;
+        canvas.height = cameraPreview.videoHeight || 300;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(cameraPreview, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(blob => {
+            selectedFile = new File([blob], "capture.jpg", {type: "image/jpeg"});
+            previewImg.src = canvas.toDataURL('image/jpeg');
+            previewImg.style.display = 'block';
+            cameraPreview.style.display = 'none';
+            stopCam();
+        }, 'image/jpeg');
+    };
+
+    let zoomLevel = 1;
+    document.getElementById('zoom-in').onclick = () => {
+        if(zoomLevel < 2) { zoomLevel += 0.2; applyZoom(); }
+    };
+    document.getElementById('zoom-out').onclick = () => {
+        if(zoomLevel > 1) { zoomLevel -= 0.2; applyZoom(); }
+    };
+    function applyZoom() {
+        cameraPreview.style.transform = `scale(${zoomLevel})`;
+        previewImg.style.transform = `scale(${zoomLevel})`;
     }
 
-    // --- Encyclopedia Data (20 Items) ---
-    const topics = [
-        "پلاستیک", "کاغذ و مقوا", "شیشه", "آلومینیوم", "فلزات سنگین",
-        "باتری و باطری‌ها", "زباله‌های الکترونیکی", "پلیمرها", "پلاستیک بازیافتی", "کارتن بسته‌بندی",
-        "ضایعات چوب", "مواد زیست‌تخریب‌پذیر", "کیسه‌های نایلونی", "بطری‌های پت", "ضایعات پلاستیکی صنعتی",
-        "لاستیک خودرو", "ظروف یک‌بار مصرف", "کاغذ گلاسه", "فوم و یونولیت", "پروفیل‌های آلومینیومی"
-    ];
-    
-    const wikiGrid = document.getElementById('wiki-grid');
-    topics.forEach((topic, idx) => {
-        const div = document.createElement('div');
-        div.className = 'wiki-item';
-        div.innerHTML = `<span><i class="fas fa-sticky-note" style="color:var(--light-yellow)"></i> ${idx+1}. ${topic}</span> <a href="#" onclick="loadWikiTopic('${topic}')" style="color:var(--light-blue); text-decoration:none;">تحقیق</a>`;
-        wikiGrid.appendChild(div);
-    });
+    document.getElementById('btn-analyze').onclick = async () => {
+        if(!selectedFile) { alert("تصویری انتخاب نشده است!"); return; }
+        analysisResult.innerText = "در حال تحلیل تصویر توسط هوش مصنوعی...";
+        const fd = new FormData();
+        fd.append('image', selectedFile);
+        try {
+            const res = await fetch('/analyze', {method: 'POST', body: fd});
+            const data = await res.json();
+            analysisResult.innerText = data.analysis || "پاسخی دریافت نشد.";
+            addHistory("تحلیل شئ", "انجام شد");
+        } catch(e) {
+            analysisResult.innerText = "خطا در ارتباط با سرور.";
+        }
+    };
 
-    function loadWikiTopic(topic) {
-        chatInput.value = `درباره موضوع "${topic}" توضیح بده و اطلاعات تحقیق آن را بیاور.`;
-        chatInput.focus();
-    }
+    document.getElementById('btn-carbon').onclick = async () => {
+        if(!selectedFile) { alert("تصویری انتخاب نشده است!"); return; }
+        analysisResult.innerText = "در حال محاسبه میزان کربن...";
+        const fd = new FormData();
+        fd.append('image', selectedFile);
+        try {
+            const res = await fetch('/analyze', {method: 'POST', body: fd});
+            const data = await res.json();
+            const carbonVal = data.carbon || "نامشخص";
+            analysisResult.innerText = `میزان کربن حاصل = ${carbonVal}`;
+            addHistory("محاسبه کربن", `میزان کربن حاصل = ${carbonVal}`);
+        } catch(e) {
+            analysisResult.innerText = "خطا در محاسبه کربن.";
+        }
+    };
 
-    function alertHelp() { document.getElementById('help-modal').style.display = 'block'; }
-    function analyzeObject() { alert("در حال تحلیل شئ..."); }
-    function analyzeCarbon() { alert("در حال محاسبه میزان کربن..."); }
-    function downloadHistory() { alert("تاریخچه دانلود شد."); }
+    // --- HISTORY & HELP ---
+    document.getElementById('download-history').onclick = () => {
+        const text = historyLogs.map(h => `[${h.time}] کاربر: ${h.user} | هوش مصنوعی: ${h.bot}`).join('\n');
+        const blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'EcoCycle_History.txt';
+        a.click();
+    };
+
+    document.getElementById('help-btn').onclick = () => {
+        alert("راهنمای اپلیکیشن EcoCycle جهان:\n1. بخش تحلیل: عکس‌برداری، زوم، آپلود تا ۳۰ مگابایت و تحلیل ۴گانه پسماند.\n2. بخش چت: تایپ یا گفتگوی صوتی آنلاین با هوش مصنوعی.\n3. دانشنامه: کلیک روی هر موضوع برای انتقال به چت.\n4. تاریخچه: مشاهده و دانلود گزارش تعاملات.");
+    };
 </script>
-
 </body>
 </html>

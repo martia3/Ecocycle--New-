@@ -1,7 +1,5 @@
-__pycache__/
-*.pyc
-*.pyo
-venv/
-.env
+   .env
+   __pycache__/
+   *.pyc
+   venv/
 key.env
-mintty.exe.stackdump
