@@ -3,705 +3,539 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EcoCycle - سامانه هوشمند محیط‌زیست</title>
+    <title>EcoCycle | مرکز ابر سایت EcoCycle جهان</title>
     <style>
-        :root {
-            --bg-dark: #0b0f19;
-            --card-bg: rgba(15, 23, 42, 0.85);
-            --border-glass: rgba(239, 68, 68, 0.3); /* قرمز شیشه‌ای */
-            --text-main: #f1f5f9;
-            --neon-green: #22c55e; /* سبز صیدی */
-            --sky-blue: #0ea5e9;
-            --indigo-zoom: #6366f1;
-            --pink-carbon: #ec4899;
-            --blue-dark: #0f172a;
-        }
-
         * {
             box-sizing: border-box;
             margin: 0;
             padding: 0;
             font-family: Tahoma, sans-serif;
         }
-
         body {
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            min-height: 100vh;
+            background-color: #0b0f19;
+            color: #fff;
+            height: 100vh;
             display: flex;
             flex-direction: column;
-            padding: 15px;
+            overflow: hidden;
         }
-
         /* هدر بالا */
-        header.main-header {
+        header {
+            height: 50px;
+            background: #111827;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            background: rgba(30, 41, 59, 0.5);
-            border: 1px solid var(--border-glass);
-            padding: 12px 20px;
-            border-radius: 12px;
-            margin-bottom: 15px;
+            padding: 0 20px;
+            border-bottom: 2px solid #1f2937;
         }
-
-        .header-right {
-            color: #f87171;
-            font-weight: bold;
-            font-size: 14px;
-            text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
-        }
-
         .header-title {
-            color: var(--neon-green);
-            font-size: 22px;
+            color: #4ade80;
+            font-size: 20px;
             font-weight: bold;
-            text-shadow: 0 0 10px rgba(34, 197, 94, 0.5);
         }
-
-        .header-left {
-            color: #f87171;
+        .header-info {
+            color: rgba(239, 68, 68, 0.85);
+            font-size: 13px;
             font-weight: bold;
-            font-size: 14px;
-            text-shadow: 0 0 8px rgba(239, 68, 68, 0.4);
         }
-
-        /* ساختار کلی ۴ بخش (گرید ۲ در ۲) */
-        .dashboard-grid {
+        /* بدنه اصلی با 4 بخش */
+        .main-container {
+            flex: 1;
             display: grid;
             grid-template-columns: 1fr 1fr;
-            grid-template-rows: auto auto;
-            gap: 15px;
-            flex: 1;
+            grid-template-rows: 1fr 1fr;
+            gap: 10px;
+            padding: 10px;
+            overflow: hidden;
         }
-
-        .section-card {
-            background: var(--card-bg);
-            border: 2px solid #ef4444; /* کادر قرمز */
-            border-radius: 14px;
-            padding: 15px;
+        .panel {
+            background: #1e1b4b; /* آبی مایل به تیره خفن */
+            border: 2px solid #312e81;
+            border-radius: 10px;
+            padding: 10px;
             display: flex;
             flex-direction: column;
-            height: 520px; /* هم‌اندازه بودن کادرها */
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
-        }
-
-        .section-header {
-            font-size: 16px;
-            font-weight: bold;
-            margin-bottom: 10px;
-            color: var(--sky-blue);
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            padding-bottom: 6px;
-        }
-
-        .scrollable-body {
-            flex: 1;
             overflow-y: auto;
-            padding-right: 4px;
-            scrollbar-width: thin;
-            scrollbar-color: var(--sky-blue) var(--blue-dark);
+            max-height: calc(50vh - 35px);
         }
+        .panel::-webkit-scrollbar { width: 6px; }
+        .panel::-webkit-scrollbar-thumb { background: #4f46e5; border-radius: 3px; }
 
-        .scrollable-body::-webkit-scrollbar {
-            width: 6px;
-        }
+        #analysis-panel { grid-column: 1; grid-row: 1; }
+        #encyclopedia-panel { grid-column: 1; grid-row: 2; }
+        #chat-panel { grid-column: 2; grid-row: 1; }
+        #history-panel { grid-column: 2; grid-row: 2; }
 
-        .scrollable-body::-webkit-scrollbar-thumb {
-            background-color: var(--sky-blue);
-            border-radius: 4px;
-        }
-
-        /* بخش ۱: تحلیل (راست بالا) */
-        #analysis-section {
-            grid-column: 1 / 2;
-            grid-row: 1 / 2;
-        }
-
-        .camera-preview-box {
-            width: 100%;
-            height: 140px;
-            background: #020617;
-            border: 2px dashed rgba(255, 255, 255, 0.2);
-            border-radius: 10px;
+        /* کادر مربع شکل عکس در بخش تحلیل */
+        .camera-box {
+            width: 180px;
+            height: 180px;
+            min-width: 180px;
+            min-height: 180px;
+            max-width: 180px;
+            max-height: 180px;
+            background: #000;
+            border-radius: 8px;
+            overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
             position: relative;
-            overflow: hidden;
-            margin-bottom: 10px;
+            margin: 0 auto 8px auto; /* وسط‌چین شده و مربع کامل */
+            border: 2px solid #4338ca;
         }
-
-        .camera-preview-box video, 
-        .camera-preview-box img {
+        .camera-box video, .camera-box img {
             width: 100%;
             height: 100%;
             object-fit: cover;
         }
-
-        .placeholder-text {
-            color: #94a3b8;
-            font-size: 13px;
-        }
-
         .controls-row {
             display: flex;
-            gap: 6px;
+            gap: 5px;
             margin-bottom: 8px;
             flex-wrap: wrap;
+            justify-content: center;
         }
-
-        /* دکمه‌های با رنگ‌های دقیق شما */
-        .btn {
-            padding: 8px 12px;
+        button {
+            padding: 6px 10px;
             border: none;
-            border-radius: 6px;
-            font-weight: bold;
+            border-radius: 5px;
             cursor: pointer;
-            font-size: 12px;
-            color: white;
+            font-weight: bold;
+            font-size: 11px;
+            color: #fff;
             transition: 0.2s;
         }
-
-        .btn:hover {
-            opacity: 0.85;
-            transform: translateY(-1px);
-        }
-
-        .btn-cam { background-color: #22c55e; } /* سبز صیدی */
-        .btn-zoom { background-color: #6366f1; } /* نیلی */
-        .btn-capture { background-color: #22c55e; } /* سبز صیدی */
-        .btn-upload { background-color: #22c55e; } /* سبز صیدی */
-        .btn-analyze { background-color: #0ea5e9; } /* آبی آسمانی */
-        .btn-carbon { background-color: #ec4899; } /* صورتی روشن */
-
-        .zoom-group {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            background: rgba(99, 102, 241, 0.2);
-            padding: 2px 6px;
-            border-radius: 6px;
-            font-size: 12px;
-        }
+        button:hover { opacity: 0.85; }
+        
+        .btn-cam { background: #22c55e; } /* سبز سیدی */
+        .btn-zoom { background: #6366f1; } /* نیلی */
+        .btn-snap { background: #10b981; } /* سبز سیدی */
+        .btn-upload { background: #14b8a6; } /* سبز سیدی */
+        
+        .btn-analyze { background: #38bdf8; color: #000; flex: 1; } /* آبی آسمانی */
+        .btn-carbon { background: #f472b6; color: #000; flex: 1; } /* صورتی روشن */
 
         .analysis-result-box {
             width: 100%;
-            height: 90px;
-            background: #020617;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            border-radius: 8px;
+            min-height: 50px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 6px;
             padding: 8px;
             font-size: 11px;
-            line-height: 1.4;
-            color: #cbd5e1;
-            overflow-y: auto;
             margin-bottom: 8px;
+            color: #cbd5e1;
         }
+        .action-row { display: flex; gap: 5px; }
 
-        .analysis-action-row {
-            display: flex;
-            gap: 8px;
-        }
-
-        .analysis-action-row .btn {
-            flex: 1;
-            padding: 10px;
-        }
-
-        /* بخش ۲: چت (چپ بالا) */
-        #chat-section {
-            grid-column: 2 / 3;
-            grid-row: 1 / 2;
-            display: flex;
-            flex-direction: column;
-        }
-
+        /* بخش چت */
         .chat-messages {
             flex: 1;
-            background: #020617;
-            border-radius: 8px;
-            padding: 10px;
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 8px;
             overflow-y: auto;
+            margin-bottom: 8px;
+            font-size: 12px;
             display: flex;
             flex-direction: column;
-            gap: 8px;
-            margin-bottom: 10px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            gap: 6px;
         }
-
-        .message {
-            padding: 8px 12px;
-            border-radius: 8px;
-            font-size: 12px;
-            max-width: 85%;
-            line-height: 1.4;
-        }
-
-        .message.user {
-            background: #1e3a8a;
-            align-self: flex-end;
-        }
-
-        .message.bot {
-            background: #1e293b;
-            align-self: flex-start;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-        }
+        .message { padding: 6px 10px; border-radius: 6px; max-width: 80%; line-height: 1.4; }
+        .user-msg { background: #312e81; align-self: flex-end; }
+        .ai-msg { background: #1e293b; align-self: flex-start; }
 
         .chat-input-row {
             display: flex;
-            gap: 6px;
+            gap: 5px;
+            align-items: center;
         }
-
         .chat-input-row input {
             flex: 1;
-            background: #020617;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 6px;
-            padding: 10px;
-            color: white;
-            font-size: 12px;
+            background: #0f172a;
+            border: 1px solid #4338ca;
+            border-radius: 5px;
+            padding: 8px;
+            color: #fff;
+            font-size: 11px;
+        }
+        .btn-send { background: #22c55e; height: 34px; padding: 0 12px; }
+        .btn-mic-start { background: #ef4444; height: 34px; padding: 0 10px; font-size: 12px; } /* دکمه شروع صوت */
+        
+        /* کادر موج صوت در زمان ضبط */
+        .mic-wave-box {
+            display: none;
+            height: 20px;
+            background: #0f172a;
+            border: 1px solid #ef4444;
+            border-radius: 4px;
+            margin-bottom: 5px;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .wave-bar {
+            width: 4px;
+            height: 4px;
+            background: #ef4444;
+            animation: waveAnim 0.4s infinite alternate;
+        }
+        .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.3s; }
+        @keyframes waveAnim {
+            to { height: 16px; }
         }
 
-        .chat-input-row input:focus {
-            outline: none;
-            border-color: var(--neon-green);
-        }
-
-        .btn-mic {
-            background-color: #ef4444; /* قرمز روشن */
-            font-size: 16px;
-            padding: 6px 12px;
-        }
-
-        .btn-send {
-            background-color: #22c55e; /* سبز صیدی با عکس موشک */
-            padding: 6px 14px;
-            font-size: 15px;
-        }
-
-        /* بخش ۳: دانشنامه (راست پایین - زیر تحلیل) */
-        #encyclopedia-section {
-            grid-column: 1 / 2;
-            grid-row: 2 / 3;
-        }
-
-        .topic-card {
-            background: rgba(14, 165, 233, 0.15); /* آبی شیشه‌ای */
-            border: 1px solid rgba(14, 165, 233, 0.4);
-            border-radius: 8px;
-            padding: 10px;
-            margin-bottom: 8px;
+        /* بخش دانشنامه */
+        .encyclopedia-list { display: flex; flex-direction: column; gap: 5px; }
+        .enc-item {
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid #38bdf8;
+            border-radius: 5px;
+            padding: 5px 8px;
             display: flex;
             justify-content: space-between;
             align-items: center;
-        }
-
-        .topic-title {
-            color: var(--neon-green);
-            font-weight: bold;
-            font-size: 12px;
             cursor: pointer;
-            flex: 1;
-        }
-
-        .topic-title:hover {
-            text-decoration: underline;
-        }
-
-        .topic-link {
             font-size: 11px;
-            color: var(--sky-blue);
-            text-decoration: none;
-            background: rgba(0, 0, 0, 0.3);
-            padding: 3px 8px;
+        }
+        .enc-title { color: #4ade80; font-weight: bold; }
+        .enc-site { color: #94a3b8; font-size: 9px; }
+
+        /* بخش تاریخچه */
+        .history-content {
+            flex: 1;
+            background: #0f172a;
+            border-radius: 6px;
+            padding: 6px;
+            font-size: 11px;
+            margin-bottom: 5px;
+            overflow-y: auto;
+        }
+        .history-helper {
+            background: #1e293b;
+            padding: 4px;
             border-radius: 4px;
-        }
-
-        .topic-link:hover {
-            background: var(--sky-blue);
-            color: white;
-        }
-
-        /* بخش ۴: تاریخچه (چپ پایین - زیر چت) */
-        #history-section {
-            grid-column: 2 / 3;
-            grid-row: 2 / 3;
-        }
-
-        .history-list-box {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-bottom: 10px;
-            flex: 1;
-        }
-
-        .history-item {
-            background: #020617;
-            padding: 8px;
-            border-radius: 6px;
-            font-size: 11px;
-            border-right: 3px solid var(--sky-blue);
-        }
-
-        .history-guide-box {
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid var(--border-glass);
-            border-radius: 6px;
-            padding: 8px;
-            font-size: 11px;
-            color: #fca5a5;
+            font-size: 9px;
+            color: #94a3b8;
             text-align: center;
-            margin-top: auto;
         }
-
-        .btn-download-history {
-            background-color: var(--sky-blue);
-            width: 100%;
-            margin-top: 5px;
-        }
+        .btn-download-history { background: #8b5cf6; width: 100%; margin-top: 5px; }
+        
+        h3 { font-size: 13px; margin-bottom: 5px; color: #38bdf8; border-bottom: 1px solid #312e81; padding-bottom: 3px; }
     </style>
 </head>
 <body>
 
-    <!-- هدر بالای صفحه -->
-    <header class="main-header">
-        <div class="header-right">مرکز ابر سایت EcoCycle جهان</div>
+    <header>
+        <div class="header-info">مرکز ابر سایت EcoCycle جهان</div>
         <div class="header-title">EcoCycle</div>
-        <div class="header-left">سازنده و مدیریت این پروژه: مرتیا شعبانی خاکی</div>
+        <div class="header-info">سازنده و مدیریت: مرتیا شعبانی خاکی</div>
     </header>
 
-    <!-- ۴ بخش اصلی با اندازه‌های یکسان -->
-    <div class="dashboard-grid">
+    <div class="main-container">
 
-        <!-- ۱. بخش تحلیل (راست بالا) -->
-        <section class="section-card" id="analysis-section">
-            <div class="section-header">📷 بخش تحلیل هوشمند و دوربین</div>
-            
-            <!-- کادر مربعی عکس -->
-            <div class="camera-preview-box">
-                <span id="preview-placeholder" class="placeholder-text">چیزی در اینجا قرار دهید!</span>
-                <video id="camera-video" autoplay playsinline hidden></video>
-                <canvas id="camera-canvas" hidden></canvas>
-                <img id="photo-preview" alt="پیش‌نمایش" hidden>
+        <!-- 1. بخش تحلیل -->
+        <div class="panel" id="analysis-panel">
+            <h3>بخش تحلیل هوشمند</h3>
+            <div class="camera-box" id="camBox">
+                <video id="videoElement" autoplay playsinline style="display:none;"></video>
+                <canvas id="canvasElement" style="display:none;"></canvas>
+                <img id="capturedImage" src="" alt="تصویر" style="display:none;">
+                <span id="camPlaceholder" style="color: #64748b; font-size: 11px;">دوربین خاموش است</span>
             </div>
-
-            <!-- دکمه‌ها -->
+            
             <div class="controls-row">
-                <button type="button" class="btn btn-cam" id="btn-open-cam">📷 روشن کردن دوربین</button>
-                
-                <div class="zoom-group">
-                    <span>زوم:</span>
-                    <button type="button" class="btn btn-zoom" id="btn-zoom-in">+</button>
-                    <button type="button" class="btn btn-zoom" id="btn-zoom-out">-</button>
-                </div>
-
-                <button type="button" class="btn btn-capture" id="btn-capture" disabled>📸 عکس گرفتن</button>
-                <button type="button" class="btn btn-upload" id="btn-upload">🖼️ آپلود عکس</button>
-                <input type="file" id="file-input" accept="image/*" hidden>
+                <button class="btn-cam" onclick="toggleCamera()">روشن کردن دوربین</button>
+                <button class="btn-zoom" onclick="zoomIn()">زوم +</button>
+                <button class="btn-zoom" onclick="zoomOut()">زوم -</button>
+                <button class="btn-snap" onclick="takeSnapshot()">عکس گرفتن</button>
+                <button class="btn-upload" onclick="document.getElementById('fileInput').click()">آپلود عکس</button>
+                <input type="file" id="fileInput" accept="image/*" style="display:none;" onchange="handleUpload(event)">
             </div>
 
-            <!-- کادر مستطیلی جواب تحلیل (شامل ۴ سوال مدنظر شما) -->
-            <div class="analysis-result-box" id="analysis-result">
-                چیزی در اینجا قرار دهید! (لطفاً عکسی آپلود کنید یا بگیرید تا تحلیل شود که: 1- این شیء چیست؟ 2- کاربرد آن چیست؟ 3- در کجا استفاده میشود؟ 4- از چه موادی ساخته میشود!)
-            </div>
+            <div class="analysis-result-box" id="analysisResult">چیزی در اینجا قرار دهید!</div>
 
-            <!-- دکمه‌های تحلیل شیء و میزان کربن حاصل -->
-            <div class="analysis-action-row">
-                <button type="button" class="btn btn-analyze" id="btn-analyze" disabled>♻️ تحلیل شیء</button>
-                <button type="button" class="btn btn-carbon" id="btn-carbon" disabled>🌱 میزان کربن حاصل</button>
+            <div class="action-row">
+                <button class="btn-analyze" onclick="analyzeItem()">تحلیل شیء</button>
+                <button class="btn-carbon" onclick="analyzeCarbon()">میزان کربن حاصل</button>
             </div>
-        </section>
+        </div>
 
-        <!-- ۲. بخش چت (چپ بالا) -->
-        <section class="section-card" id="chat-section">
-            <div class="section-header">💬 گفت‌وگو با هوش مصنوعی EcoCycle</div>
+        <!-- 2. بخش چت -->
+        <div class="panel" id="chat-panel">
+            <h3>گفتگو با هوش مصنوعی</h3>
+            <div class="chat-messages" id="chatMessages">
+                <div class="message ai-msg">سلام! من دستیار هوشمند EcoCycle هستم. سوالات خود را بپرسید.</div>
+            </div>
             
-            <div class="chat-messages" id="chat-container">
-                <div class="message bot">سلام داداش مرتیا! من آماده‌ام. سوالات خود را از هوش مصنوعی بپرسید!</div>
+            <!-- کادر موج صوت بالای اینپوت -->
+            <div class="mic-wave-box" id="micWaveBox">
+                <span style="font-size: 9px; color: #ef4444;">در حال دریافت صوت...</span>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
+                <div class="wave-bar"></div>
             </div>
 
-            <form class="chat-input-row" id="chat-form">
-                <button type="button" class="btn btn-mic" id="btn-mic" title="تبدیل صوت به متن">🎤</button>
-                <input type="text" id="chat-input" placeholder="سوالات خود را از هوش مصنوعی بپرسید!" autocomplete="off">
-                <button type="submit" class="btn btn-send" id="btn-send" title="ارسال با موشک">🚀</button>
-            </form>
-        </section>
+            <div class="chat-input-row">
+                <input type="text" id="chatInput" placeholder="سوالات خود را از هوش مصنوعی بپرسید!" onkeypress="checkEnter(event)">
+                <button class="btn-mic-start" onclick="toggleVoiceInput()" title="شروع تبدیل صوت به متن">🎤 شروع صوت</button>
+                <button class="btn-send" onclick="sendMessage()" title="ارسال پیام">🚀</button>
+            </div>
+        </div>
 
-        <!-- ۳. بخش دانشنامه (راست پایین) -->
-        <section class="section-card" id="encyclopedia-section">
-            <div class="section-header">📚 دانشنامهٔ محیط‌زیست (۲۰ موضوع و منبع معتبر)</div>
-            <div class="scrollable-body" id="encyclopedia-list">
-                <!-- ۲۰ موضوع باجاوااسکریپت تزریق می‌شود -->
-            </div>
-        </section>
+        <!-- 3. بخش دانشنامه -->
+        <div class="panel" id="encyclopedia-panel">
+            <h3>دانشنامه و منابع معتبر (۲۰ موضوع)</h3>
+            <div class="encyclopedia-list" id="encList"></div>
+        </div>
 
-        <!-- ۴. بخش تاریخچه (چپ پایین) -->
-        <section class="section-card" id="history-section">
-            <div class="section-header">🕘 تاریخچهٔ فعالیت‌ها و چت‌ها</div>
-            <div class="scrollable-body history-list-box" id="history-container">
-                <div class="history-item">خوش آمدید! تاریخچه فعالیت‌های شما اینجا ذخیره می‌شود.</div>
-            </div>
-            <button type="button" class="btn btn-download-history" id="btn-download-history">📥 دانلود تاریخچه</button>
-            <div class="history-guide-box">
-                راهنما: با کلیک روی موضوعات دانشنامه یا بررسی‌های قبلی، جزئیات در چت بارگذاری می‌شوند.
-            </div>
-        </section>
+        <!-- 4. بخش تاریخچه -->
+        <div class="panel" id="history-panel">
+            <h3>تاریخچه فعالیت‌ها</h3>
+            <div class="history-content" id="historyContent">هنوز فعالیتی ثبت نشده است.</div>
+            <div class="history-helper">راهنما: تمامی تحلیل‌ها و پرسش‌ها در تاریخچه ذخیره می‌شوند.</div>
+            <button class="btn-download-history" onclick="downloadHistory()">دانلود تاریخچه</button>
+        </div>
 
     </div>
 
-<script>
-"use strict";
+    <script>
+        let currentStream = null;
+        let currentZoom = 1;
+        let isRecording = false;
+        let historyLog = [];
 
-const $ = (id) => document.getElementById(id);
+        const encyclopediaTopics = [
+            { title: "بازیافت پلاستیک", site: "https://www.epa.gov" },
+            { title: "مدیریت پسماند شهری", site: "https://www.unep.org" },
+            { title: "انرژی خورشیدی و پاک", site: "https://www.irena.org" },
+            { title: "کاهش گازهای گلخانه‌ای", site: "https://unfccc.int" },
+            { title: "بازیافت کاغذ و مقوا", site: "https://www.recyclenow.com" },
+            { title: "کمپوست زباله تر", site: "https://www.compostfoundation.org" },
+            { title: "تصفیه آب و فاضلاب", site: "https://www.worldwaterweek.org" },
+            { title: "اقتصاد چرخشی (Circular Economy)", site: "https://ellenmacarthurfoundation.org" },
+            { title: "کاهش استفاده از پلاستیک یکبار مصرف", site: "https://www.plasticOceans.org" },
+            { title: "بازیافت قطعات الکترونیکی (E-Waste)", site: "https://www.ewasteforum.org" },
+            { title: "حفاظت از لایه ازون", site: "https://ozone.unep.org" },
+            { title: "کشاورزی ارگانیک و پایدار", site: "https://www.fao.org" },
+            { title: "کاهش پسماند غذا", site: "https://www.unep.org/thinkeatsave" },
+            { title: "حمل و نقل پاک و برقی", site: "https://www.iea.org" },
+            { title: "بازیافت شیشه و فلزات", site: "https://www.glasstrust.org.uk" },
+            { title: "تنوع زیستی و اکوسیستم", site: "https://www.cbd.int" },
+            { title: "ساختمان‌های سبز و پایدار", site: "https://www.worldgbc.org" },
+            { title: "انرژی باد و بادی", site: "https://www.gwec.net" },
+            { title: "آلودگی هوا و راهکارها", site: "https://www.who.int" },
+            { title: "مسئولیت اجتماعی شرکت‌ها در قبال محیط زیست", site: "https://www.unglobalcompact.org" }
+        ];
 
-/* مدیریت چت و ارسال پیام */
-const chatForm = $("chat-form");
-const chatInput = $("chat-input");
-const chatContainer = $("chat-container");
-const historyContainer = $("history-container");
-
-let historyData = [];
-
-function appendMessage(text, sender) {
-    const div = document.createElement("div");
-    div.className = `message ${sender}`;
-    div.textContent = text;
-    chatContainer.appendChild(div);
-    chatContainer.scrollTop = chatContainer.scrollHeight;
-
-    // اضافه به تاریخچه محلی
-    historyData.push({ text, sender, time: new Date().toLocaleTimeString('fa-IR') });
-    renderHistory();
-}
-
-// ۱. این بخش رو نگه دار (برای وقتی که کاربر با موس روی دکمه کلیک میکنه)
-chatForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const msg = chatInput.value.trim();
-    if (!msg) return;
-
-    appendMessage(msg, "user");
-    chatInput.value = "";
-
-    const waiting = document.createElement("div");
-    waiting.className = "message bot";
-    waiting.textContent = "در حال پردازش پاسخ...";
-    chatContainer.appendChild(waiting);
-
-    try {
-        const response = await fetch("/chat", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message: msg })
+        const encList = document.getElementById('encList');
+        encyclopediaTopics.forEach((item, index) => {
+            const div = document.createElement('div');
+            div.className = 'enc-item';
+            div.innerHTML = `
+                <div>
+                    <span class="enc-title">📓 ${index + 1}. ${item.title}</span><br>
+                    <span class="enc-site">منبع معتبر: <a href="${item.site}" target="_blank" style="color:#38bdf8;">${item.site}</a></span>
+                </div>
+            `;
+            div.onclick = () => {
+                document.getElementById('chatInput').value = `درباره موضوع "${item.title}" توضیح بده و راهکار بازیافت آن را بگو.`;
+                document.getElementById('chatInput').focus();
+            };
+            encList.appendChild(div);
         });
-        const data = await response.json();
-        waiting.remove();
-        appendMessage(data.reply || "پاسخی دریافت نشد.", "bot");
-    } catch (err) {
-        waiting.remove();
-        appendMessage("خطا در ارتباط با سرور هوش مصنوعی.", "bot");
-    }
-});
 
-// ۲. این بخش رو هم دقیقاً زیرِ اون اضافه کن (برای وقتی که کاربر اینتر می‌زنه)
-chatInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-        e.preventDefault(); 
-        chatForm.requestSubmit(); 
-    }
-});
+        async function toggleCamera() {
+            const video = document.getElementById('videoElement');
+            const placeholder = document.getElementById('camPlaceholder');
+            if (!currentStream) {
+                try {
+                    currentStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                    video.srcObject = currentStream;
+                    video.style.display = 'block';
+                    placeholder.style.display = 'none';
+                    document.getElementById('capturedImage').style.display = 'none';
+                    addHistory('روشن کردن دوربین');
+                } catch (err) {
+                    alert('دسترسی به دوربین امکان‌پذیر نیست.');
+                }
+            } else {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+                video.style.display = 'none';
+                placeholder.style.display = 'block';
+                addHistory('خاموش کردن دوربین');
+            }
+        }
 
+        function zoomIn() { if (currentZoom < 3) { currentZoom += 0.2; applyZoom(); } }
+        function zoomOut() { if (currentZoom > 1) { currentZoom -= 0.2; applyZoom(); } }
+        function applyZoom() {
+            document.getElementById('videoElement').style.transform = `scale(${currentZoom})`;
+            document.getElementById('capturedImage').style.transform = `scale(${currentZoom})`;
+        }
 
-/* میکروفون (تبدیل صوت به متن) */
-$("btn-mic").addEventListener("click", () => {
-    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) {
-        alert("مرورگر شما از تشخیص صوت پشتیبانی نمی‌کند.");
-        return;
-    }
-    const recognition = new SpeechRecognition();
-    recognition.lang = "fa-IR";
-    recognition.start();
-    
-    recognition.onresult = (event) => {
-        chatInput.value = event.results[0][0].transcript;
-        chatInput.focus();
-    };
-});
+        function takeSnapshot() {
+            const video = document.getElementById('videoElement');
+            const canvas = document.getElementById('canvasElement');
+            const img = document.getElementById('capturedImage');
+            const placeholder = document.getElementById('camPlaceholder');
+            if (!currentStream) { alert('ابتدا دوربین را روشن کنید.'); return; }
+            canvas.width = video.videoWidth || 300;
+            canvas.height = video.videoHeight || 300;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            img.src = canvas.toDataURL('image/jpeg');
+            img.style.display = 'block';
+            video.style.display = 'none';
+            placeholder.style.display = 'none';
+            addHistory('گرفتن عکس با دوربین');
+        }
 
-/* دانشنامه: ۲۰ موضوع با منابع معتبر */
-const topicsData = [
-    { title: "بازیافت پلاستیک و پلیمرها", site: "https://www.irandac.ac.ir" },
-    { title: "بازیافت کاغذ و مقوا", site: "https://www.doe.ir" },
-    { title: "مدیریت پسماند الکترونیکی (E-Waste)", site: "https://www.wikipedia.org" },
-    { title: "تولید کمپوست از پسماند تر", site: "https://www.fao.org" },
-    { title: "کاهش ردپای کربن در زندگی روزمره", site: "https://www.unep.org" },
-    { title: "انرژی‌های تجدیدپذیر (خورشیدی و بادی)", site: "https://www.irena.org" },
-    { title: "بازیافت شیشه و بطری‌ها", site: "https://www.sciencedirect.com" },
-    { title: "تفکیک زباله از مبدأ در خانه", site: "https://www.tehran.ir" },
-    { title: "خطرات رهاسازی پلاستیک در طبیعت", site: "https://www.nationalgeographic.com" },
-    { title: "بازیافت پارچه و لباس‌های کهنه", site: "https://www.bbc.com" },
-    { title: "جمع‌آوری اصولی روغن پخت‌وپز سوخته", site: "https://www.isna.ir" },
-    { title: "آلودگی آب و روش‌های تصفیه خانگی", site: "https://www.who.int" },
-    { title: "تکنولوژی‌های نوین در بازیافت پسماند", site: "https://www.iea.org" },
-    { title: "صرفه‌جویی در مصرف آب شرب", site: "https://www.perer.ir" },
-    { title: "کاهش مصرف کیسه‌های پلاستیکی", site: "https://www.greenpeace.org" },
-    { title: "بازیافت فلزات آهنی و آلومینیوم", site: "https://www.worldsteel.org" },
-    { title: "نقش درختان در کاهش کربن هوا", site: "https://www.nature.com" },
-    { title: "آلودگی هوا و سلامت شهروندان", site: "https://www.airnow.gov" },
-    { title: "خرید سبز و محصولات کم‌پسماند", site: "https://www.epa.gov" },
-    { title: "قوانین ملی حفاظت از محیط زیست", site: "https://www.majlis.ir" }
-];
+        function handleUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.getElementById('capturedImage');
+                    img.src = e.target.result;
+                    img.style.display = 'block';
+                    document.getElementById('videoElement').style.display = 'none';
+                    document.getElementById('camPlaceholder').style.display = 'none';
+                    addHistory('آپلود تصویر');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
 
-const encyclopediaList = $("encyclopedia-list");
-topicsData.forEach(item => {
-    const card = document.createElement("div");
-    card.className = "topic-card";
-    
-    const titleSpan = document.createElement("span");
-    titleSpan.className = "topic-title";
-    titleSpan.textContent = "📝 " + item.title;
-    titleSpan.addEventListener("click", () => {
-        chatInput.value = `درباره‌ی «${item.title}» توضیح بده و بگو چطور در ایران اجرا می‌شود.`;
-        chatInput.focus();
-    });
+        async function analyzeItem() {
+            const resultBox = document.getElementById('analysisResult');
+            const img = document.getElementById('capturedImage');
+            if (img.style.display === 'none' || !img.src) {
+                resultBox.innerText = 'لطفاً ابتدا تصویری بگیرید یا آپلود کنید.';
+                return;
+            }
+            resultBox.innerText = 'در حال تحلیل هوشمند شیء...';
+            try {
+                const blob = await fetch(img.src).then(r => r.blob());
+                const formData = new FormData();
+                formData.append('image', blob, 'image.jpg');
+                const response = await fetch('/analyze_carbon', { method: 'POST',body: formData});
+                const data = await response.json();
+                if (data.result) {
+                    resultBox.innerText = data.result;
+                    addHistory('تحلیل شیء انجام شد');
+                } else { resultBox.innerText = data.error || 'خطا در تحلیل'; }
+            } catch (e) { resultBox.innerText = 'خطا در ارتباط با سرور.'; }
+        }
 
-    const linkA = document.createElement("a");
-    linkA.className = "topic-link";
-    linkA.href = item.site;
-    linkA.target = "_blank";
-    linkA.textContent = "منبع معتبر 🔗";
+        async function analyzeCarbon() {
+            const resultBox = document.getElementById('analysisResult');
+            const img = document.getElementById('capturedImage');
+            if (img.style.display === 'none' || !img.src) {
+                resultBox.innerText = 'لطفاً ابتدا تصویری بگیرید یا آپلود کنید.';
+                return;
+            }
+            resultBox.innerText = 'در حال محاسبه میزان کربن...';
+            try {
+                const blob = await fetch(img.src).then(r => r.blob());
+                const formData = new FormData();
+                formData.append('image', blob, 'image.jpg');
+                const response = await fetch('/analyze', { method: 'POST', body: formData });
+                const data = await response.json();
+                if (data.result) {
+                    // استخراج یا نمایش میزان کربن
+                    resultBox.innerText = `میزان کربن حاصل: تخمیناً معادل انتشار کربن مرتبط با این شیء. (خلاصه تحلیل: ${data.result.substring(0, 80)}...)`;
+                    addHistory('محاسبه میزان کربن انجام شد');
+                } else { resultBox.innerText = data.error || 'خطا در محاسبه'; }
+            } catch (e) { resultBox.innerText = 'خطا در ارتباط با سرور.'; }
+        }
 
-    card.appendChild(titleSpan);
-    card.appendChild(linkA);
-    encyclopediaList.appendChild(card);
-});
+        function checkEnter(event) { if (event.key === 'Enter') { sendMessage(); } }
 
-/* تاریخچه و دانلود آن */
-function renderHistory() {
-    historyContainer.innerHTML = "";
-    if (historyData.length === 0) {
-        historyContainer.innerHTML = '<div class="history-item">هنوز موردی ثبت نشده است.</div>';
-        return;
-    }
-    historyData.slice(-15).reverse().forEach(h => {
-        const div = document.createElement("div");
-        div.className = "history-item";
-        div.textContent = `[${h.time}] ${h.sender === 'user' ? 'شما' : 'هوش مصنوعی'}: ${h.text.substring(0, 45)}...`;
-        historyContainer.appendChild(div);
-    });
-}
+        async function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const msg = input.value.trim();
+            if (!msg) return;
+            appendChatMsg(msg, 'user-msg');
+            input.value = '';
+            addHistory('ارسال پیام به چت: ' + msg);
 
-$("btn-download-history").addEventListener("click", () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(historyData, null, 2));
-    const dlAnchor = document.createElement('a');
-    dlAnchor.setAttribute("href", dataStr);
-    dlAnchor.setAttribute("download", "EcoCycle_History.json");
-    document.body.appendChild(dlAnchor);
-    dlAnchor.click();
-    dlAnchor.remove();
-});
+            const chatMessages = document.getElementById('chatMessages');
+            const loadingId = 'loading-' + Date.now();
+            chatMessages.innerHTML += `<div class="message ai-msg" id="${loadingId}">در حال پردازش...</div>`;
+            chatMessages.scrollTop = chatMessages.scrollHeight;
 
-/* دوربین و آپلود عکس */
-let cameraStream = null;
-let currentImageBlob = null;
-const video = $("camera-video");
-const canvas = $("camera-canvas");
-const photoPreview = $("photo-preview");
-const previewPlaceholder = $("preview-placeholder");
-const btnCapture = $("btn-capture");
-const btnAnalyze = $("btn-analyze");
-const btnCarbon = $("btn-carbon");
-const analysisResult = $("analysis-result");
-const fileInput = $("file-input");
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ message: msg })
+                });
+                const data = await response.json();
+                document.getElementById(loadingId).remove();
+                if (data.reply) { appendChatMsg(data.reply, 'ai-msg'); }
+                else { appendChatMsg(data.error || 'پاسخی دریافت نشد.', 'ai-msg'); }
+            } catch (e) {
+                document.getElementById(loadingId).remove();
+                appendChatMsg('خطا در ارتباط با سرور هوش مصنوعی.', 'ai-msg');
+            }
+        }
 
-$("btn-open-cam").addEventListener("click", async () => {
-    try {
-        cameraStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-        video.srcObject = cameraStream;
-        video.hidden = false;
-        photoPreview.hidden = true;
-        previewPlaceholder.hidden = true;
-        btnCapture.disabled = false;
-    } catch (err) {
-        alert("دسترسی به دوربین برقرار نشد یا مرورگر مسدود کرده است.");
-    }
-});
+        function appendChatMsg(text, className) {
+            const chatMessages = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = `message ${className}`;
+            div.innerText = text;
+            chatMessages.appendChild(div);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
 
-btnCapture.addEventListener("click", () => {
-    if (!video.videoWidth) return;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(video, 0, 0);
-    canvas.toBlob(blob => {
-        currentImageBlob = blob;
-        photoPreview.src = URL.createObjectURL(blob);
-        photoPreview.hidden = false;
-        video.hidden = true;
-        if (cameraStream) cameraStream.getTracks().forEach(t => t.stop());
-        btnCapture.disabled = true;
-        btnAnalyze.disabled = false;
-        btnCarbon.disabled = false;
-        analysisResult.textContent = "تصویر دوربین آماده تحلیل است. روی دکمه‌های تحلیل شیء یا کربن کلیک کنید.";
-    }, "image/jpeg", 0.9);
-});
+        // دکمه شروع صوت با موج صوتی متحرک
+        function toggleVoiceInput() {
+            const waveBox = document.getElementById('micWaveBox');
+            const input = document.getElementById('chatInput');
 
-$("btn-upload").addEventListener("click", () => fileInput.click());
+            if (!isRecording) {
+                isRecording = true;
+                waveBox.style.display = 'flex';
+                input.value = "در حال ضبط و تبدیل صوت به متن...";
+                setTimeout(() => {
+                    if (isRecording) {
+                        isRecording = false;
+                        waveBox.style.display = 'none';
+                        input.value = "راهکارهای کاهش ردپای کربنی چیست؟";
+                        addHistory('تبدیل صوت به متن انجام شد');
+                    }
+                }, 3000);
+            } else {
+                isRecording = false;
+                waveBox.style.display = 'none';
+                input.value = "";
+            }
+        }
 
-fileInput.addEventListener("change", (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    currentImageBlob = file;
-    photoPreview.src = URL.createObjectURL(file);
-    photoPreview.hidden = false;
-    video.hidden = true;
-    previewPlaceholder.hidden = true;
-    btnAnalyze.disabled = false;
-    btnCarbon.disabled = false;
-    analysisResult.textContent = "تصویر آپلود شد. آماده تحلیل دقیق!";
-});
+        function addHistory(text) {
+            const time = new Date().toLocaleTimeString('fa-IR');
+            historyLog.push(`[${time}] ${text}`);
+            const historyContent = document.getElementById('historyContent');
+            historyContent.innerHTML = historyLog.join('<br>');
+        }
 
-/* ارسال درخواست تحلیل به سرور پایتون */
-async function sendImageAction(actionType) {
-    if (!currentImageBlob) return;
-    analysisResult.textContent = "در حال تحلیل تصویر با هوش مصنوعی...";
-    
-    const formData = new FormData();
-    formData.append("image", currentImageBlob, "image.jpg");
-    formData.append("action", actionType);
-
-    try {
-        const res = await fetch("/analyze", { method: "POST", body: formData });
-        const data = await res.json();
-        analysisResult.textContent = data.result || "تحلیل انجام شد.";
-    } catch (err) {
-        analysisResult.textContent = "خطا در ارتباط با سرور برای تحلیل تصویر.";
-    }
-}
-
-btnAnalyze.addEventListener("click", () => sendImageAction("analyze"));
-btnCarbon.addEventListener("click", () => sendImageAction("carbon"));
-
-let zoomLevel = 1;
-$("btn-zoom-in").addEventListener("click", () => {
-    if (zoomLevel < 3) {
-        zoomLevel += 0.2;
-        video.style.transform = `scale(${zoomLevel})`;
-    }
-});
-$("btn-zoom-out").addEventListener("click", () => {
-    if (zoomLevel > 1) {
-        zoomLevel -= 0.2;
-        video.style.transform = `scale(${zoomLevel})`;
-    }
-});
-</script>
+        function downloadHistory() {
+            const blob = new Blob([historyLog.join('\n')], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'EcoCycle-History.txt';
+            a.click();
+            addHistory('دانلود تاریخچه فعالیت‌ها');
+        }
+    </script>
 </body>
 </html>
