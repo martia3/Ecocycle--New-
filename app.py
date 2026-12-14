@@ -9,13 +9,11 @@ app = Flask(__name__)
 API_KEY = os.getenv("GEMINI_API_KEY")
 if API_KEY:
     genai.configure(api_key=API_KEY)
-else:
-    print("⚠️ ALERT: GEMINI_API_KEY is missing!")
 
-# استفاده از مدل پایدار 1.5-flash (بهترین گزینه برای پایداری در رندر)
-# اگر باز هم نشد، در مرحله بعد مدل را به 'gemini-pro' تغییر می‌دهیم
-MODEL_NAME = 'gemini-1.5-flash' 
-model = genai.GenerativeModel(MODEL_NAME)
+# استفاده از مدل‌های خالص و کلاسیک که قبلاً باهاشون پیروز شدیم
+# این مدل‌ها دقیقاً همون‌هایی هستن که تو پروژه قبلی استفاده کردی
+TEXT_MODEL_NAME = 'gemini-pro'
+VISION_MODEL_NAME = 'gemini-pro-vision'
 
 @app.route('/')
 def index():
@@ -29,23 +27,19 @@ def chat():
         
         if not user_message:
             return jsonify({'error': 'پیام خالی است.'}), 400
-        if not API_KEY:
-            return jsonify({'error': 'API Key Not Found in Environment!'}), 500
-
-        # تلاش برای گرفتن پاسخ
-        response = model.generate_content(f"You are EcoCycle Assistant. Respond in Persian: {user_message}")
         
-        # اگر پاسخ خالی بود
-        if not response.text:
-            return jsonify({'reply': "هوش مصنوعی پاسخی فرستاد اما متن خالی بود. احتمالاً مشکل از فیلتر است."})
+        if not API_KEY:
+            return jsonify({'error': 'API Key Not Found!'}), 500
 
+        # فراخوانی مستقیم مدل کلاسیک متن
+        model = genai.GenerativeModel(TEXT_MODEL_NAME)
+        response = model.generate_content(user_message)
+        
         return jsonify({'reply': response.text})
         
     except Exception as e:
-        # این بخش خیلی مهمه! ارور واقعی گوگل رو به جای "پاسخی دریافت نشد" می‌فرسته
-        error_msg = str(e)
-        print(f"FULL ERROR LOG: {error_msg}")
-        return jsonify({'error': f"خطای گوگل: {error_msg}"})
+        # اگر باز ارور داد، عین ارور رو برگردون تا بفهمیم مشکل از کجاست
+        return jsonify({'error': f"Error: {str(e)}"})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -61,18 +55,20 @@ def analyze():
         if not API_KEY:
             return jsonify({'error': 'API Key Not Found!'}), 500
 
+        # باز کردن تصویر
         img = Image.open(filepath)
+
+        # فراخوانی مستقیم مدل کلاسیک Vision
+        model = genai.GenerativeModel(VISION_MODEL_NAME)
         prompt = "Analyze this image for recycling: 1. What is it? 2. Use? 3. Material? 4. Recycling tip? (Answer in Persian)"
         
-        # مدل flash هم تصویر رو خیلی خوب میفهمه
+        # ارسال ترکیب متن و تصویر به مدل کلاسیک
         response = model.generate_content([prompt, img])
         
         return jsonify({'result': response.text})
 
     except Exception as e:
-        error_msg = str(e)
-        print(f"FULL ANALYZE ERROR: {error_msg}")
-        return jsonify({'error': f"خطای تحلیل: {error_msg}"})
+        return jsonify({'error': f"Error: {str(e)}"})
         
     finally:
         if filepath and os.path.exists(filepath):
