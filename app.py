@@ -4,23 +4,25 @@ from PIL import Image
 import google.generativeai as genai
 from dotenv import load_dotenv
 
+# بارگذاری متغیرهای محیطی
 load_dotenv()
 
 app = Flask(__name__)
 
-# تنظیم API Key
+# تنظیم کلید API گوگل
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 if GOOGLE_API_KEY:
     genai.configure(api_key=GOOGLE_API_KEY)
 
-# استفاده از مدل قدرتمند و همه‌کاره (Multimodal)
-# این مدل هم متن رو می‌فهمه هم عکس رو.
-MODEL_NAME = "gemini-1.5-flash" 
+# استفاده از مدل‌های کاملاً تست شده و قدیمی‌تر که ارور 404 نمی‌دن
+TEXT_MODEL = "gemini-pro"
+VISION_MODEL = "gemini-pro-vision"
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
+# بخش چت (فقط متن)
 @app.route('/chat', methods=['POST'])
 def chat():
     data = request.get_json()
@@ -33,8 +35,7 @@ def chat():
         if not GOOGLE_API_KEY:
             return jsonify({'response': 'خطا: API Key تنظیم نشده است.'})
             
-        # برای چت فقط متن می‌فرستیم
-        model = genai.GenerativeModel(MODEL_NAME)
+        model = genai.GenerativeModel(TEXT_MODEL)
         response = model.generate_content(user_message)
         
         return jsonify({'response': response.text})
@@ -42,6 +43,7 @@ def chat():
     except Exception as e:
         return jsonify({'response': f'خطا در چت: {str(e)}'})
 
+# بخش تحلیل تصویر (متن + عکس)
 @app.route('/analyze', methods=['POST'])
 def analyze():
     if 'image' not in request.files:
@@ -55,8 +57,8 @@ def analyze():
 
         image = Image.open(file)
         
-        # استفاده از همان مدل برای تحلیل تصویر
-        model = genai.GenerativeModel(MODEL_NAME)
+        # استفاده از مدل مخصوص بینایی
+        model = genai.GenerativeModel(VISION_MODEL)
         
         prompt = (
             "Analyze this waste image and answer in Persian:\n"
@@ -67,7 +69,7 @@ def analyze():
             "Also, estimate the carbon footprint in kg."
         )
         
-        # ارسال ترکیب متن و عکس
+        # ارسال ترکیب عکس و متن به مدل Vision
         response = model.generate_content([prompt, image])
         
         return jsonify({
@@ -76,17 +78,7 @@ def analyze():
         })
 
     except Exception as e:
-        # اگر مدل flash ارور داد، سریعاً مدل vision رو تست می‌کنیم (Fallback)
-        try:
-            model_vision = genai.GenerativeModel("gemini-pro-vision")
-            image = Image.open(file)
-            response = model_vision.generate_content([prompt, image])
-            return jsonify({
-                'analysis': response.text,
-                'carbon': "محاسبه شده توسط هوش مصنوعی"
-            })
-        except:
-            return jsonify({'error': f'خطا در تحلیل تصویر: {str(e)}'})
+        return jsonify({'error': f'خطا در تحلیل تصویر: {str(e)}'})
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
