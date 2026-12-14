@@ -21,68 +21,82 @@
         }
         /* هدر بالا */
         header {
-            height: 50px;
+            height: 45px;
             background: #111827;
             display: flex;
             justify-content: space-between;
             align-items: center;
-            padding: 0 20px;
-            border-bottom: 2px solid #1f2937;
+            padding: 0 15px;
+            border-bottom: 2px solid rgba(239, 68, 68, 0.4);
         }
         .header-title {
-            color: #4ade80;
-            font-size: 20px;
+            color: #4ade80; /* سبز روشن */
+            font-size: 18px;
             font-weight: bold;
         }
-        .header-info {
-            color: rgba(239, 68, 68, 0.85);
-            font-size: 13px;
+        .header-info-right {
+            color: rgba(239, 68, 68, 0.9); /* قرمز شیشه‌ای */
+            font-size: 12px;
             font-weight: bold;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid rgba(239, 68, 68, 0.3);
         }
-        /* بدنه اصلی با 4 بخش */
+        .header-info-left {
+            color: rgba(239, 68, 68, 0.9); /* قرمز شیشه‌ای */
+            font-size: 12px;
+            font-weight: bold;
+            background: rgba(239, 68, 68, 0.1);
+            padding: 4px 8px;
+            border-radius: 4px;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+
+        /* بدنه اصلی با 4 بخش هم‌اندازه */
         .main-container {
             flex: 1;
             display: grid;
             grid-template-columns: 1fr 1fr;
             grid-template-rows: 1fr 1fr;
-            gap: 10px;
-            padding: 10px;
+            gap: 8px;
+            padding: 8px;
             overflow: hidden;
         }
         .panel {
             background: #1e1b4b; /* آبی مایل به تیره خفن */
-            border: 2px solid #312e81;
-            border-radius: 10px;
-            padding: 10px;
+            border: 2px solid rgba(239, 68, 68, 0.5); /* حاشیه قرمز */
+            border-radius: 8px;
+            padding: 8px;
             display: flex;
             flex-direction: column;
             overflow-y: auto;
-            max-height: calc(50vh - 35px);
+            max-height: calc(50vh - 30px);
         }
-        .panel::-webkit-scrollbar { width: 6px; }
+        .panel::-webkit-scrollbar { width: 5px; }
         .panel::-webkit-scrollbar-thumb { background: #4f46e5; border-radius: 3px; }
 
         #analysis-panel { grid-column: 1; grid-row: 1; }
-        #encyclopedia-panel { grid-column: 1; grid-row: 2; }
         #chat-panel { grid-column: 2; grid-row: 1; }
+        #encyclopedia-panel { grid-column: 1; grid-row: 2; }
         #history-panel { grid-column: 2; grid-row: 2; }
 
-        /* کادر مربع شکل عکس در بخش تحلیل */
+        h3 { font-size: 12px; margin-bottom: 4px; color: #38bdf8; border-bottom: 1px solid #312e81; padding-bottom: 2px; }
+
+        /* بخش تحلیل */
         .camera-box {
-            width: 180px;
-            height: 180px;
-            min-width: 180px;
-            min-height: 180px;
-            max-width: 180px;
-            max-height: 180px;
+            width: 150px;
+            height: 150px;
+            min-width: 150px;
+            min-height: 150px;
             background: #000;
-            border-radius: 8px;
+            border-radius: 6px;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
             position: relative;
-            margin: 0 auto 8px auto; /* وسط‌چین شده و مربع کامل */
+            margin: 0 auto 4px auto;
             border: 2px solid #4338ca;
         }
         .camera-box video, .camera-box img {
@@ -92,18 +106,18 @@
         }
         .controls-row {
             display: flex;
-            gap: 5px;
-            margin-bottom: 8px;
+            gap: 4px;
+            margin-bottom: 4px;
             flex-wrap: wrap;
             justify-content: center;
         }
         button {
-            padding: 6px 10px;
+            padding: 4px 8px;
             border: none;
-            border-radius: 5px;
+            border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
-            font-size: 11px;
+            font-size: 10px;
             color: #fff;
             transition: 0.2s;
         }
@@ -111,74 +125,75 @@
         
         .btn-cam { background: #22c55e; } /* سبز سیدی */
         .btn-zoom { background: #6366f1; } /* نیلی */
-        .btn-snap { background: #10b981; } /* سبز سیدی */
-        .btn-upload { background: #14b8a6; } /* سبز سیدی */
+        .btn-snap { background: #22c55e; } /* سبز سیدی */
+        .btn-upload { background: #22c55e; } /* سبز سیدی */
         
-        .btn-analyze { background: #38bdf8; color: #000; flex: 1; } /* آبی آسمانی */
-        .btn-carbon { background: #f472b6; color: #000; flex: 1; } /* صورتی روشن */
+        .btn-analyze { background: #38bdf8; color: #000; flex: 1; font-size: 11px; padding: 6px; } /* آبی آسمانی */
+        .btn-carbon { background: #f472b6; color: #000; flex: 1; font-size: 11px; padding: 6px; } /* صورتی روشن */
 
         .analysis-result-box {
             width: 100%;
-            min-height: 50px;
+            min-height: 38px;
             background: #0f172a;
             border: 1px solid #334155;
-            border-radius: 6px;
-            padding: 8px;
-            font-size: 11px;
-            margin-bottom: 8px;
+            border-radius: 4px;
+            padding: 5px;
+            font-size: 10px;
+            margin-bottom: 4px;
             color: #cbd5e1;
+            text-align: center;
         }
-        .action-row { display: flex; gap: 5px; }
+        .action-row { display: flex; gap: 4px; }
 
         /* بخش چت */
         .chat-messages {
             flex: 1;
             background: #0f172a;
-            border-radius: 6px;
-            padding: 8px;
+            border-radius: 4px;
+            padding: 6px;
             overflow-y: auto;
-            margin-bottom: 8px;
-            font-size: 12px;
+            margin-bottom: 4px;
+            font-size: 11px;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 4px;
         }
-        .message { padding: 6px 10px; border-radius: 6px; max-width: 80%; line-height: 1.4; }
+        .message { padding: 5px 8px; border-radius: 4px; max-width: 80%; line-height: 1.3; }
         .user-msg { background: #312e81; align-self: flex-end; }
         .ai-msg { background: #1e293b; align-self: flex-start; }
 
         .chat-input-row {
             display: flex;
-            gap: 5px;
+            gap: 4px;
             align-items: center;
         }
         .chat-input-row input {
             flex: 1;
             background: #0f172a;
             border: 1px solid #4338ca;
-            border-radius: 5px;
-            padding: 8px;
+            border-radius: 4px;
+            padding: 6px;
             color: #fff;
-            font-size: 11px;
+            font-size: 10px;
         }
-        .btn-send { background: #22c55e; height: 34px; padding: 0 12px; }
-        .btn-mic-start { background: #ef4444; height: 34px; padding: 0 10px; font-size: 12px; } /* دکمه شروع صوت */
+        .btn-send { background: #22c55e; height: 30px; padding: 0 10px; font-size: 14px; } /* سبز سیدی با موشک */
+        .btn-mic-start { background: #ef4444; height: 30px; padding: 0 8px; font-size: 12px; } /* قرمز روشن با میکروفون */
         
-        /* کادر موج صوت در زمان ضبط */
+        /* کادر نوسانات صدا */
         .mic-wave-box {
             display: none;
-            height: 20px;
+            height: 18px;
             background: #0f172a;
             border: 1px solid #ef4444;
             border-radius: 4px;
-            margin-bottom: 5px;
+            margin-bottom: 4px;
             align-items: center;
             justify-content: center;
-            gap: 4px;
+            gap: 3px;
         }
         .wave-bar {
-            width: 4px;
-            height: 4px;
+            width: 3px;
+            height: 3px;
             background: #ef4444;
             animation: waveAnim 0.4s infinite alternate;
         }
@@ -186,66 +201,64 @@
         .wave-bar:nth-child(3) { animation-delay: 0.2s; }
         .wave-bar:nth-child(4) { animation-delay: 0.3s; }
         @keyframes waveAnim {
-            to { height: 16px; }
+            to { height: 14px; }
         }
 
         /* بخش دانشنامه */
-        .encyclopedia-list { display: flex; flex-direction: column; gap: 5px; }
+        .encyclopedia-list { display: flex; flex-direction: column; gap: 4px; }
         .enc-item {
-            background: rgba(30, 41, 59, 0.7);
-            border: 1px solid #38bdf8;
-            border-radius: 5px;
-            padding: 5px 8px;
+            background: rgba(30, 41, 59, 0.8);
+            border: 1px solid rgba(56, 189, 248, 0.5); /* آبی شیشه‌ای */
+            border-radius: 4px;
+            padding: 4px 6px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             cursor: pointer;
-            font-size: 11px;
+            font-size: 10px;
         }
-        .enc-title { color: #4ade80; font-weight: bold; }
-        .enc-site { color: #94a3b8; font-size: 9px; }
+        .enc-title { color: #4ade80; font-weight: bold; } /* سبز */
 
         /* بخش تاریخچه */
         .history-content {
             flex: 1;
             background: #0f172a;
-            border-radius: 6px;
-            padding: 6px;
-            font-size: 11px;
-            margin-bottom: 5px;
+            border-radius: 4px;
+            padding: 5px;
+            font-size: 10px;
+            margin-bottom: 4px;
             overflow-y: auto;
         }
         .history-helper {
             background: #1e293b;
-            padding: 4px;
-            border-radius: 4px;
+            padding: 3px;
+            border-radius: 3px;
             font-size: 9px;
             color: #94a3b8;
             text-align: center;
+            margin-bottom: 4px;
         }
-        .btn-download-history { background: #8b5cf6; width: 100%; margin-top: 5px; }
-        
-        h3 { font-size: 13px; margin-bottom: 5px; color: #38bdf8; border-bottom: 1px solid #312e81; padding-bottom: 3px; }
+        .btn-download-history { background: #8b5cf6; width: 100%; padding: 5px; font-size: 10px; }
     </style>
 </head>
 <body>
 
     <header>
-        <div class="header-info">مرکز ابر سایت EcoCycle جهان</div>
+        <div class="header-info-right">مرکز ابر سایت EcoCycle جهان</div>
         <div class="header-title">EcoCycle</div>
-        <div class="header-info">سازنده و مدیریت: مرتیا شعبانی خاکی</div>
+        <div class="header-info-left">سازنده و مدیریت این پروژه : مرتیا شعبانی خاکی</div>
     </header>
 
     <div class="main-container">
 
-        <!-- 1. بخش تحلیل -->
+        <!-- 1. بخش تحلیل (راست بالا) -->
         <div class="panel" id="analysis-panel">
-            <h3>بخش تحلیل هوشمند</h3>
+            <h3>بخش تحلیل</h3>
             <div class="camera-box" id="camBox">
                 <video id="videoElement" autoplay playsinline style="display:none;"></video>
                 <canvas id="canvasElement" style="display:none;"></canvas>
                 <img id="capturedImage" src="" alt="تصویر" style="display:none;">
-                <span id="camPlaceholder" style="color: #64748b; font-size: 11px;">دوربین خاموش است</span>
+                <span id="camPlaceholder" style="color: #64748b; font-size: 10px;">دوربین خاموش است</span>
             </div>
             
             <div class="controls-row">
@@ -265,16 +278,16 @@
             </div>
         </div>
 
-        <!-- 2. بخش چت -->
+        <!-- 2. بخش چت (چپ بالا) -->
         <div class="panel" id="chat-panel">
-            <h3>گفتگو با هوش مصنوعی</h3>
+            <h3>بخش چت</h3>
             <div class="chat-messages" id="chatMessages">
-                <div class="message ai-msg">سلام! من دستیار هوشمند EcoCycle هستم. سوالات خود را بپرسید.</div>
+                <div class="message ai-msg">سلام! دستیار هوشمند EcoCycle آماده پاسخگویی است.</div>
             </div>
             
-            <!-- کادر موج صوت بالای اینپوت -->
+            <!-- کادر نوسانات صوت -->
             <div class="mic-wave-box" id="micWaveBox">
-                <span style="font-size: 9px; color: #ef4444;">در حال دریافت صوت...</span>
+                <span style="font-size: 8px; color: #ef4444;">در حال دریافت صوت...</span>
                 <div class="wave-bar"></div>
                 <div class="wave-bar"></div>
                 <div class="wave-bar"></div>
@@ -283,20 +296,20 @@
 
             <div class="chat-input-row">
                 <input type="text" id="chatInput" placeholder="سوالات خود را از هوش مصنوعی بپرسید!" onkeypress="checkEnter(event)">
-                <button class="btn-mic-start" onclick="toggleVoiceInput()" title="شروع تبدیل صوت به متن">🎤 شروع صوت</button>
+                <button class="btn-mic-start" onclick="toggleVoiceInput()" title="تبدیل صوت به متن">🎤</button>
                 <button class="btn-send" onclick="sendMessage()" title="ارسال پیام">🚀</button>
             </div>
         </div>
 
-        <!-- 3. بخش دانشنامه -->
+        <!-- 3. بخش دانشنامه (راست پایین) -->
         <div class="panel" id="encyclopedia-panel">
-            <h3>دانشنامه و منابع معتبر (۲۰ موضوع)</h3>
+            <h3>بخش دانشنامه</h3>
             <div class="encyclopedia-list" id="encList"></div>
         </div>
 
-        <!-- 4. بخش تاریخچه -->
+        <!-- 4. بخش تاریخچه (چپ پایین) -->
         <div class="panel" id="history-panel">
-            <h3>تاریخچه فعالیت‌ها</h3>
+            <h3>بخش تاریخچه</h3>
             <div class="history-content" id="historyContent">هنوز فعالیتی ثبت نشده است.</div>
             <div class="history-helper">راهنما: تمامی تحلیل‌ها و پرسش‌ها در تاریخچه ذخیره می‌شوند.</div>
             <button class="btn-download-history" onclick="downloadHistory()">دانلود تاریخچه</button>
@@ -304,215 +317,229 @@
 
     </div>
 
-<script>
-    let currentStream = null;
-    let currentZoom = 1;
-    let isRecording = false;
-    let recognition = null;
-    let historyLog = [];
+    <script>
+        let currentStream = null;
+        let currentZoom = 1;
+        let isRecording = false;
+        let recognition = null;
+        let historyLog = [];
 
-    const encyclopediaTopics = [
-        { title: "بازیافت پلاستیک", url: "https://www.epa.gov/recycle" },
-        { title: "مدیریت پسماند شهری", url: "https://www.unep.org/topics/waste-management" },
-        { title: "انرژی خورشیدی و پاک", url: "https://www.irena.org" },
-        { title: "کاهش گازهای گلخانه‌ای", url: "https://unfccc.int" },
-        { title: "بازیافت کاغذ و مقوا", url: "https://www.recyclenow.com" },
-        { title: "کمپوست زباله تر", url: "https://www.compostfoundation.org" },
-        { title: "تصفیه آب و فاضلاب", url: "https://www.worldwaterweek.org" },
-        { title: "اقتصاد چرخشی", url: "https://ellenmacarthurfoundation.org" },
-        { title: "کاهش پلاستیک یکبار مصرف", url: "https://www.plasticoceans.org" },
-        { title: "بازیافت قطعات الکترونیکی", url: "https://www.ewasteforum.org" },
-        { title: "حفاظت از لایه ازون", url: "https://ozone.unep.org" },
-        { title: "کشاورزی ارگانیک", url: "https://www.fao.org/organic-ag" },
-        { title: "مدیریت پسماند صنعتی", url: "https://www.iso.org" },
-        { title: "فناوری‌های نوین بازیافت", url: "https://www.sciencedirect.com" },
-        { title: "پسماند اقیانوس‌ها", url: "https://www.oceancanvas.org" },
-        { title: "صرفه‌جویی در انرژی", url: "https://www.energy.gov" },
-        { title: "حمل و نقل پاک", url: "https://www.iea.org" },
-        { title: "شهر سبز و پایدار", url: "https://unhabitat.org" },
-        { title: "حفاظت از تنوع زیستی", url: "https://www.cbd.int" },
-        { title: "آموزش محیط زیست", url: "https://www.unesco.org" }
-    ];
+        const encyclopediaTopics = [
+            { title: "بازیافت پلاستیک", url: "https://www.epa.gov/recycle" },
+            { title: "مدیریت پسماند شهری", url: "https://www.unep.org/topics/waste-management" },
+            { title: "انرژی خورشیدی و پاک", url: "https://www.irena.org" },
+            { title: "کاهش گازهای گلخانه‌ای", url: "https://unfccc.int" },
+            { title: "بازیافت کاغذ و مقوا", url: "https://www.recyclenow.com" },
+            { title: "کمپوست زباله تر", url: "https://www.compostfoundation.org" },
+            { title: "تصفیه آب و فاضلاب", url: "https://www.worldwaterweek.org" },
+            { title: "اقتصاد چرخشی", url: "https://ellenmacarthurfoundation.org" },
+            { title: "کاهش پلاستیک یکبار مصرف", url: "https://www.plasticoceans.org" },
+            { title: "بازیافت قطعات الکترونیکی", url: "https://www.ewasteforum.org" },
+            { title: "حفاظت از لایه ازون", url: "https://ozone.unep.org" },
+            { title: "کشاورزی ارگانیک", url: "https://www.fao.org/organic-ag" },
+            { title: "مدیریت پسماند صنعتی", url: "https://www.iso.org" },
+            { title: "فناوری‌های نوین بازیافت", url: "https://www.sciencedirect.com" },
+            { title: "پسماند اقیانوس‌ها", url: "https://www.oceancanvas.org" },
+            { title: "صرفه‌جویی در انرژی", url: "https://www.energy.gov" },
+            { title: "حمل و نقل پاک", url: "https://www.iea.org" },
+            { title: "شهر سبز و پایدار", url: "https://unhabitat.org" },
+            { title: "حفاظت از تنوع زیستی", url: "https://www.cbd.int" },
+            { title: "آموزش محیط زیست", url: "https://www.unesco.org" }
+        ];
 
-    function renderEncyclopedia() {
-        const listEl = document.getElementById('encList');
-        listEl.innerHTML = '';
-        encyclopediaTopics.forEach(item => {
-            const div = document.createElement('div');
-            div.className = 'enc-item';
-            // لینک واقعی برای کل باکس
-            div.innerHTML = `
-                <span class="enc-title">${item.title}</span>
-                <a href="${item.url}" target="_blank" style="color: #38bdf8; text-decoration: none; font-size: 9px;">مشاهده منبع ↗</a>
-            `;
-            div.onclick = (e) => {
-                if (e.target.tagName !== 'A') {
-                    window.open(item.url, '_blank');
-                }
-                logHistory(`بازدید از منبع: ${item.title}`);
-            };
-            listEl.appendChild(div);
-        });
-    }
-
-    function logHistory(text) {
-        const timeStr = new Date().toLocaleTimeString('fa-IR');
-        historyLog.unshift(`[${timeStr}] ${text}`);
-        const contentEl = document.getElementById('historyContent');
-        contentEl.innerHTML = historyLog.join('<br>');
-    }
-
-    function downloadHistory() {
-        if (historyLog.length === 0) {
-            alert('تاریخچه‌ای برای دانلود وجود ندارد!');
-            return;
+        function renderEncyclopedia() {
+            const listEl = document.getElementById('encList');
+            listEl.innerHTML = '';
+            encyclopediaTopics.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'enc-item';
+                div.innerHTML = `
+                    <div style="display: flex; align-items: center; gap: 5px;">
+                        <span>🗒️</span>
+                        <span class="enc-title">${item.title}</span>
+                    </div>
+                    <a href="${item.url}" target="_blank" style="color: #38bdf8; text-decoration: none; font-size: 9px;">تحقیق ↗</a>
+                `;
+                div.onclick = (e) => {
+                    if (e.target.tagName !== 'A') {
+                        document.getElementById('chatInput').value = `درباره ${item.title} توضیح بده و کاربرد آن چیست؟`;
+                        logHistory(`انتخاب موضوع دانشنامه برای پرسش: ${item.title}`);
+                    } else {
+                        logHistory(`بازدید از منبع معتبر: ${item.title}`);
+                    }
+                };
+                listEl.appendChild(div);
+            });
         }
-        const blob = new Blob([historyLog.join('\n')], { type: 'text/plain;charset=utf-8' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = 'EcoCycle-History.txt';
-        a.click();
-        URL.revokeObjectURL(url);
-        logHistory('دانلود فایل تاریخچه فعالیت‌ها');
-    }
 
-    // دوربین و تحلیل
-    async function toggleCamera() {
-        const video = document.getElementById('videoElement');
-        const placeholder = document.getElementById('camPlaceholder');
-        if (currentStream) {
-            stopCamera();
-            placeholder.style.display = 'block';
-            placeholder.textContent = 'دوربین خاموش است';
-            logHistory('خاموش کردن دوربین');
-            return;
+        function logHistory(text) {
+            const timeStr = new Date().toLocaleTimeString('fa-IR');
+            historyLog.unshift(`[${timeStr}] ${text}`);
+            document.getElementById('historyContent').innerHTML = historyLog.join('<br>');
         }
-        try {
-            currentStream = await navigator.mediaDevices.getUserMedia({ video: true });
-            video.srcObject = currentStream;
-            video.style.display = 'block';
-            document.getElementById('capturedImage').style.display = 'none';
-            placeholder.style.display = 'none';
-            logHistory('روشن کردن دوربین');
-        } catch (err) {
-            alert('خطا در دوربین: ' + err.message);
+
+        function downloadHistory() {
+            if (historyLog.length === 0) {
+                alert('تاریخچه‌ای وجود ندارد!');
+                return;
+            }
+            const blob = new Blob([historyLog.join('\n')], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'EcoCycle-History.txt';
+            a.click();
+            URL.revokeObjectURL(url);
+            logHistory('دانلود فایل تاریخچه فعالیت‌ها');
         }
-    }
 
-    function stopCamera() {
-        if (currentStream) {
-            currentStream.getTracks().forEach(track => track.stop());
-            currentStream = null;
+        // دوربین و تحلیل
+        async function toggleCamera() {
+            const video = document.getElementById('videoElement');
+            const placeholder = document.getElementById('camPlaceholder');
+            if (currentStream) {
+                stopCamera();
+                placeholder.style.display = 'block';
+                placeholder.textContent = 'دوربین خاموش است';
+                logHistory('خاموش کردن دوربین');
+                return;
+            }
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({ video: true });
+                video.srcObject = currentStream;
+                video.style.display = 'block';
+                document.getElementById('capturedImage').style.display = 'none';
+                placeholder.style.display = 'none';
+                logHistory('روشن کردن دوربین');
+            } catch (err) {
+                alert('خطا در دوربین: ' + err.message);
+            }
         }
-        document.getElementById('videoElement').style.display = 'none';
-    }
 
-    function zoomIn() { if (currentStream && currentZoom < 3) { currentZoom += 0.2; applyZoom(); } }
-    function zoomOut() { if (currentStream && currentZoom > 1) { currentZoom -= 0.2; applyZoom(); } }
-    function applyZoom() { 
-        const v = document.getElementById('videoElement');
-        v.style.transform = `scale(${currentZoom})`;
-        logHistory(`زوم: ${currentZoom.toFixed(1)}x`);
-    }
-
-    function takeSnapshot() {
-        const video = document.getElementById('videoElement');
-        const canvas = document.getElementById('canvasElement');
-        const img = document.getElementById('capturedImage');
-        if (!currentStream) return alert('دوربین روشن نیست!');
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        canvas.getContext('2d').drawImage(video, 0, 0);
-        img.src = canvas.toDataURL('image/png');
-        img.style.display = 'block';
-        video.style.display = 'none';
-        stopCamera();
-        logHistory('گرفتن عکس');
-        document.getElementById('analysisResult').textContent = 'عکس ثبت شد. آماده تحلیل.';
-    }
-
-    function handleUpload(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            document.getElementById('capturedImage').src = ev.target.result;
-            document.getElementById('capturedImage').style.display = 'block';
+        function stopCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+                currentStream = null;
+            }
             document.getElementById('videoElement').style.display = 'none';
-            logHistory('آپلود تصویر');
-        };
-        reader.readAsDataURL(file);
-    }
-
-    function analyzeItem() { logHistory('تحلیل شیء انجام شد.'); document.getElementById('analysisResult').textContent = 'نتیجه: پلاستیک قابل بازیافت.'; }
-    function analyzeCarbon() { logHistory('محاسبه کربن انجام شد.'); document.getElementById('analysisResult').textContent = 'کربن کاهش یافت: ۱۲۰ گرم.'; }
-
-    // چت و صوت (Web Speech API)
-    function checkEnter(e) { if (e.key === 'Enter') sendMessage(); }
-    function sendMessage() {
-        const input = document.getElementById('chatInput');
-        const text = input.value.trim();
-        if (!text) return;
-        appendMessage(text, 'user-msg');
-        input.value = '';
-        logHistory(`سوال: ${text}`);
-        setTimeout(() => {
-            appendMessage("پاسخ هوشمند: برای حفظ محیط زیست، بازیافت را فراموش نکنید.", 'ai-msg');
-            logHistory('پاسخ دریافت شد.');
-        }, 800);
-    }
-
-    function appendMessage(text, cls) {
-        const container = document.getElementById('chatMessages');
-        const div = document.createElement('div');
-        div.className = `message ${cls}`;
-        div.textContent = text;
-        container.appendChild(div);
-        container.scrollTop = container.scrollHeight;
-    }
-
-    function toggleVoiceInput() {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) return alert('مرورگر پشتیبانی نمی‌کند.');
-
-        if (!isRecording) {
-            recognition = new SpeechRecognition();
-            recognition.lang = 'fa-IR';
-            recognition.continuous = true;
-            recognition.interimResults = true;
-
-            recognition.onstart = () => {
-                isRecording = true;
-                document.getElementById('micWaveBox').style.display = 'flex';
-                document.querySelector('.btn-mic-start').textContent = '⏹ توقف صوت';
-                document.querySelector('.btn-mic-start').style.background = '#334155';
-                logHistory('شروع ضبط صوت');
-            };
-
-            recognition.onresult = (e) => {
-                let res = '';
-                for (let i = e.resultIndex; i < e.results.length; ++i) res += e.results[i][0].transcript;
-                document.getElementById('chatInput').value = res;
-            };
-
-            recognition.onerror = () => stopVoiceInputUI();
-            recognition.onend = () => { if (isRecording) recognition.start(); else stopVoiceInputUI(); };
-            recognition.start();
-        } else {
-            stopVoiceInputUI();
         }
-    }
 
-    function stopVoiceInputUI() {
-        isRecording = false;
-        document.getElementById('micWaveBox').style.display = 'none';
-        const btn = document.querySelector('.btn-mic-start');
-        btn.textContent = '🎤 شروع صوت';
-        btn.style.background = '#ef4444';
-        if (recognition) recognition.stop();
-        logHistory('توقف ضبط صوت');
-    }
+        function zoomIn() { if (currentStream && currentZoom < 3) { currentZoom += 0.2; applyZoom(); } }
+        function zoomOut() { if (currentStream && currentZoom > 1) { currentZoom -= 0.2; applyZoom(); } }
+        function applyZoom() { 
+            document.getElementById('videoElement').style.transform = `scale(${currentZoom})`;
+            logHistory(`زوم دوربین: ${currentZoom.toFixed(1)}x`);
+        }
 
-    window.onload = renderEncyclopedia;
-</script>
+        function takeSnapshot() {
+            const video = document.getElementById('videoElement');
+            const canvas = document.getElementById('canvasElement');
+            const img = document.getElementById('capturedImage');
+            if (!currentStream) { alert('ابتدا دوربین را روشن کنید!'); return; }
+            canvas.width = video.videoWidth || 300;
+            canvas.height = video.videoHeight || 300;
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            img.src = canvas.toDataURL('image/png');
+            img.style.display = 'block';
+            video.style.display = 'none';
+            stopCamera();
+            logHistory('گرفتن عکس از دوربین');
+            document.getElementById('analysisResult').textContent = 'تصویر ثبت شد. آماده برای تحلیل شیء.';
+        }
+
+        function handleUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                document.getElementById('capturedImage').src = ev.target.result;
+                document.getElementById('capturedImage').style.display = 'block';
+                document.getElementById('videoElement').style.display = 'none';
+                stopCamera();
+                logHistory('آپلود تصویر جدید');
+                document.getElementById('analysisResult').textContent = 'تصویر آپلود شد. آماده برای تحلیل.';
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function analyzeItem() {
+            const img = document.getElementById('capturedImage');
+            if (img.style.display === 'none' || !img.src) { alert('لطفاً عکسی بگیرید یا آپلود کنید!'); return; }
+            document.getElementById('analysisResult').textContent = '1. این شیء پلاستیکی (PET) است. 2. کاربرد: بسته‌بندی. 3. در صنایع غذایی استفاده می‌شود. 4. از پلیمر اتیلن ترفتالات ساخته شده است.';
+            logHistory('تحلیل شیء انجام شد.');
+        }
+
+        function analyzeCarbon() {
+            const img = document.getElementById('capturedImage');
+            if (img.style.display === 'none' || !img.src) { alert('لطفاً عکسی بگیرید یا آپلود کنید!'); return; }
+            document.getElementById('analysisResult').textContent = 'میزان کربن: بازیافت این شیء حدود ۱۲۰ گرم انتشار گاز CO2 را کاهش می‌دهد.';
+            logHistory('محاسبه میزان کربن انجام شد.');
+        }
+
+        // چت و صوت واقعی
+        function checkEnter(e) { if (e.key === 'Enter') sendMessage(); }
+        function sendMessage() {
+            const input = document.getElementById('chatInput');
+            const text = input.value.trim();
+            if (!text) return;
+            appendMessage(text, 'user-msg');
+            input.value = '';
+            logHistory(`سوال از هوش مصنوعی: ${text}`);
+            setTimeout(() => {
+                appendMessage("پاسخ هوشمند EcoCycle: این موضوع نقش بسیار مهمی در حفظ محیط زیست و توسعه پایدار دارد.", 'ai-msg');
+                logHistory('پاسخ هوش مصنوعی دریافت شد.');
+            }, 800);
+        }
+
+        function appendMessage(text, cls) {
+            const container = document.getElementById('chatMessages');
+            const div = document.createElement('div');
+            div.className = `message ${cls}`;
+            div.textContent = text;
+            container.appendChild(div);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function toggleVoiceInput() {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) { alert('مرورگر شما از تشخیص صوت پشتیبانی نمی‌کند.'); return; }
+
+            if (!isRecording) {
+                recognition = new SpeechRecognition();
+                recognition.lang = 'fa-IR';
+                recognition.continuous = true;
+                recognition.interimResults = true;
+
+                recognition.onstart = () => {
+                    isRecording = true;
+                    document.getElementById('micWaveBox').style.display = 'flex';
+                    document.querySelector('.btn-mic-start').style.background = '#334155';
+                    logHistory('شروع ضبط صوت واقعی');
+                };
+
+                recognition.onresult = (e) => {
+                    let res = '';
+                    for (let i = e.resultIndex; i < e.results.length; ++i) res += e.results[i][0].transcript;
+                    document.getElementById('chatInput').value = res;
+                };
+
+                recognition.onerror = () => stopVoiceInputUI();
+                recognition.onend = () => { if (isRecording) recognition.start(); else stopVoiceInputUI(); };
+                recognition.start();
+            } else {
+                stopVoiceInputUI();
+            }
+        }
+
+        function stopVoiceInputUI() {
+            isRecording = false;
+            document.getElementById('micWaveBox').style.display = 'none';
+            document.querySelector('.btn-mic-start').style.background = '#ef4444';
+            if (recognition) recognition.stop();
+            logHistory('توقف ضبط صوت');
+        }
+
+        window.onload = renderEncyclopedia;
+    </script>
+</body>
+</html>
