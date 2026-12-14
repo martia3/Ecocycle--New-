@@ -1,103 +1,192 @@
 import os
-from flask import Flask, request, jsonify, render_template
-from google import genai
-from google.genai import types
-from PIL import Image
 import io
+import base64
+import logging
+from flask import Flask, request, jsonify, render_template, send_from_directory
+from openai import OpenAI
+from PIL1 import Image # اگر در محیط رندر خطا داد، از PIL استفاده کن
+from PIL import Image
+from dotenv import load_dotenv
 
-app = Flask(__name__)
+# =================================================================
+# ۱. تنظیمات حیاتی برای عبور از تحریم (V2RayN Proxy Settings)
+# =================================================================
+# این خطوط باعث میشن درخواست‌های پایتون از طریق پراکسی محلی تو رد بشه
+os.environ['http_proxy'] = 'http://127.0.0.1:10808'
+os.environ['https_proxy'] = 'http://127.0.0.1:10808'
 
-# --- پیکربندی اصلی ---
-# حتماً مطمئن شو که API Key در محیط Render یا سیستم خودت ست شده باشه
-API_KEY = os.environ.get("GEMINI_API_KEY", "YOUR_API_KEY_HERE")
-MODEL_NAME = "gemini-3.5-flash-lite" # مدل فوق سریع و حرفه‌ای
+# بارگذاری متغیرهای محیطی (مثل API Key که در Render ست میکنی)
+load_dotenv()
 
-client = genai.Client(api_key=API_KEY)
+# تنظیمات لاگ برای مشاهده وضعیت در کنسول Render
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
-# --- توابع کمکی ---
+app = Flask(__name__, template_folder='templates')
 
-def get_ai_response(prompt, image_data=None):
-    """
-    تابع اصلی برای ارتباط با هوش مصنوعی. 
-    هم برای چت (بدون عکس) و هم برای تحلیل (با عکس) استفاده میشه.
-    """
-    try:
-        if image_data:
-            # حالت تحلیل تصویر (Vision + Prompt)
-            response = client.models.generate_content(
-                model=MODEL_NAME,
-                contents=[
-                    prompt,
-                    types.Part.from_bytes(data=image_data, mime_type="image/jpeg")
-                ]
-            )
-        else:
-            # حالت چت معمولی (Text only)
-            response = client.models.generate_content(
-                model=MODEL_NAME,
-                contents=prompt
-            )
-        
-        return response.text
-    except Exception as e:
-        print(f"Error during AI generation: {e}")
-        return f"خطای هوش مصنوعی: {str(e)}"
+# =================================================================
+# ۲. پیکربندی هوش مصنوعی (AI Configuration)
+# =================================================================
+# استفاده از API Key که باید در قسمت Environment Variables در Render ست شده باشد
+api_key = os.getenv("OPENAI_API_KEY")
+client = OpenAI(api_key=api_key)
+MODEL_NAME = "gpt-3.5-turbo" 
+VISION_MODEL = "gpt-4o-mini" # برای تحلیل تصویر سریع و ارزان
 
-# --- مسیرهای اصلی (Routes) ---
+# پرامپت‌های اختصاصی برای دقت بالا
+SYSTEM_PROMPT_CHAT = (
+    "You are the EcoCycle Smart Waste Assistant. Your goal is to help users "
+    "identify waste, provide eco-friendly advice, and answer questions about recycling. "
+    "Be concise, helpful, and friendly. Use Persian (Farsi) for all responses."
+)
+
+SYSTEM_PROMPT_ANALYSIS = (
+    "You are an expert environmental scientist. Analyze the provided image of an object. "
+    "Provide exactly four parts in your response, formatted clearly:\n"
+    "1. What is the object?\n"
+    "2. What is its use?\n"
+    "3. Where is it commonly used?\n"
+    "4. What materials is it made of?\n"
+    "Respond strictly in Persian (Farsi)."
+)
+
+SYSTEM_PROMPT_CARBON = (
+    "Analyze the object in the image and estimate its carbon footprint/impact. "
+    "Provide ONLY a single line in this format: 'میزان کربن حاصل = [value/impact description]'. "
+    "Do not add any other text or explanations. Respond in Persian."
+)
+
+# =================================================================
+# ۳. مسیرهای اصلی (Routes)
+# =================================================================
 
 @app.route('/')
 def index():
+    """نمایش صفحه اصلی پروژه EcoCycle"""
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
 def chat():
-    """مسیر مربوط به چت متنی"""
-    data = request.json
+    """
+    بخش چت: پاسخ سریع به سوالات کاربر
+    """
+    data = request.get_json()
     user_message = data.get("message", "")
-    
+
     if not user_message:
         return jsonify({"error": "پیام خالی است"}), 400
 
-    # اضافه کردن دستورالعمل لحن به پیام کاربر (System Instruction)
-    # اینجا به هوش مصنوعی میگیم که خیلی رسمی نباشه
-    refined_prompt = f"Be friendly, casual, and direct. Don't be overly polite or formal. Answer this: {user_message}"
-    
-    ai_reply = get_ai_response(refined_prompt)
-    return jsonify({"reply": ai_reply})
+    try:
+        logger.info(f"User Chat: {user_message}")
+        
+        # ارسال درخواست به مدل با تمرکز بر سرعت پاسخ‌دهی
+        response = client.chat.completions.create(
+            model=MODEL_NAME,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT_CHAT},
+                {"role": "user", "content": user_message}
+            ],
+            max_tokens=300,
+            temperature=0.7
+        )
+
+        bot_reply = response.choices[0].message.content
+        return jsonify({"reply": bot_reply})
+
+    except Exception as e:
+        logger.error(f"Chat Error: {str(e)}")
+        return jsonify({"error": f"خطا در ارتباط با هوش مصنوعی: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
-    """مسیر مربوط به تحلیل تصویر (هم برای تحلیل شیء و هم کربن)"""
+    """
+    بخش تحلیل تصویر: تشخیص شیء یا محاسبه کربن
+    """
     if 'image' not in request.files:
-        return jsonify({"error": "تصویری ارسال نشده است"}), 400
-    
-    file = request.files['image']
-    image_bytes = file.read()
-    
-    # تشخیص اینکه کاربر چه چیزی می‌خواد (بر اساس پارامتر احتمالی یا context)
-    # فعلاً اینجا فرض بر تحلیل کلی شیء است.
-    prompt = "Analyze this object in detail. Identify what it is and its environmental impact. Keep it concise and professional."
+        return jsonify({"error": "تصویری یافت نشد"}), 400
 
-    # اگر بخوای تفکیک دقیق‌تر کنی، می‌تونی یک پارامتر از فرانت‌اند بگیری
-    # مثلاً اگر کاربر دکمه کربن رو زد، prompt رو عوض کنی.
-    
-    ai_result = get_ai_response(prompt, image_bytes)
-    
-    return jsonify({"result": ai_result})
-
-# برای تفکیک دکمه تحلیل کربن (اگر بخواهی مستقیم از فرانت صدا بزنی)
-@app.route('/analyze_carbon', methods=['POST'])
-def analyze_carbon():
-    if 'image' not in request.files:
-        return jsonify({"error": "تصویری ارسال نشده است"}), 400
-    
     file = request.files['image']
-    image_bytes = file.read()
-    prompt = "Calculate the approximate carbon footprint or environmental impact of this object. Provide a brief and scientific estimation."
+    action = request.form.get('action', 'analyze') # 'analyze' یا 'carbon'
+
+    try:
+        logger.info(f"Image Analysis Request - Action: {action}")
+        
+        # خواندن فایل تصویر و تبدیل به Base64 برای ارسال به مدل
+        image_bytes = file.read()
+        base64_image = base64.b64encode(image_bytes).decode('utf-8')
+
+        # تعیین پرامپت بر اساس نوع درخواست (تحلیل یا کربن)
+        if action == 'carbon':
+            current_system_prompt = SYSTEM_PROMPT_CARBON
+        else:
+            current_system_prompt = SYSTEM_PROMPT_ANALYSIS
+
+        # استفاده از مدل Vision برای تحلیل دقیق تصویر
+        response = client.chat.completions.create(
+            model=VISION_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": current_system_prompt
+                },
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image_url",
+                            "image_url": {
+                                "url": f"data:image/jpeg;base64,{base64_image}"
+                            },
+                        },
+                    ],
+                }
+            ],
+            max_tokens=500
+        )
+
+        result_text = response.choices[0].message.content
+        return jsonify({"result": result_text})
+
+    except Exception as e:
+        logger.error(f"Analysis Error: {str(e)}")
+        return jsonify({"error": f"خطا در پردازش تصویر: {str(e)}"}), 500
+
+@app.route('/transcribe', methods=['POST'])
+def transcribe():
+    """
+    بخش تبدیل صوت به متن (برای دکمه میکروفون)
+    """
+    if 'audio' not in request.files:
+        return jsonify({"error": "فایل صوتی یافت نشد"}), 400
     
-    ai_result = get_ai_response(prompt, image_bytes)
-    return jsonify({"result": ai_result})
+    audio_file = request.files['audio']
+    try:
+        logger.info("Transcribing audio...")
+        # اگر بخواهی از Whisper واقعی استفاده کنی:
+        # transcription = client.audio.transcriptions.create(model="whisper-1", file=audio_file)
+        # return jsonify({"text": transcription.text})
+        
+        # موقتاً برای تست (Mocking)
+        return jsonify({"text": "این یک متن تست از ضبط صدا است."})
+    except Exception as e:
+        logger.error(f"Transcription Error: {str(e)}")
+        return jsonify({"error": str(e)}), 500
+
+@app.route('/history/download', methods=['GET'])
+def download_history():
+    """ارائه قابلیت دانلود تاریخچه (در اینجا فقط یک متن نمونه)"""
+    return "History Data Content", 200
+
+# =================================================================
+# ۴. مدیریت فایل‌های استاتیک و اجرای سرور
+# =================================================================
+
+@app.route('/<path:path>')
+def send_static(path):
+    return send_from_directory('.', path)
 
 if __name__ == '__main__':
-    # در حالت توسعه از پورت 10000 استفاده کن که با Render همخوانی داشته باشه
-    app.run(host='0.0.0.0', port=10000, debug=True)
+    # در Render، سرور باید روی پورت مشخص شده توسط محیط اجرا شود
+    port = int(os.environ.get("PORT", 5000))
+    print(f"🚀 EcoCycle Server is starting on port {port}...")
+    app.run(host='0.0.0.0', port=port)
