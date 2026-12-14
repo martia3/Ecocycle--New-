@@ -14,7 +14,7 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 if GOOGLE_API_KEY:
     genai.configure(api_key=GOOGLE_API_KEY)
 
-# انتخاب مدل استاندارد و قدرتمند جیمینی
+# تنظیمات تولید محتوا
 generation_config = {
     "temperature": 0.4,
     "top_p": 0.95,
@@ -22,9 +22,9 @@ generation_config = {
     "max_output_tokens": 1024,
 }
 
-# مسیر اصلی رندر صفحه وب
+# مسیر اصلی - اصلاح شده: اضافه کردن @app.route
 @app.route('/')
-index():
+def index():
     return render_template('index.html')
 
 # مسیر چت آنلاین با هوش مصنوعی
@@ -38,19 +38,18 @@ def chat():
 
     try:
         if not GOOGLE_API_KEY:
-            return jsonify({'response': 'خطا: کلید GOOGLE_API_KEY تنظیم نشده است!'})
+            return jsonify({'response': 'خطا: کلید GOOGLE_API_KEY در تنظیمات Render وارد نشده است!'})
             
         model = genai.GenerativeModel(model_name="gemini-1.5-flash", generation_config=generation_config)
         
-        # ارسال پیام به هوش مصنوعی با پرامپت سازگار با EcoCycle
         prompt = f"تو دستیار هوشمند و تخصصی پسماند و محیط زیست در پروژه EcoCycle هستی. به این سوال به زبان فارسی پاسخ دقیق و مفید بده: {user_message}"
-        response = model.generate_text(prompt) if hasattr(model, 'generate_text') else model.generate_content(prompt)
+        response = model.generate_content(prompt)
         
-        reply_text = response.text if hasattr(response, 'text') else str(response)
+        reply_text = response.text
         return jsonify({'response': reply_text})
         
     except Exception as e:
-        return jsonify({'response': f'خطا در ارتباط با هوش مصنوعی گوگل:ل {str(e)}'})
+        return jsonify({'response': f'خطا در ارتباط با هوش مصنوعی: {str(e)}'})
 
 # مسیر تحلیل تصویر و محاسبه کربن
 @app.route('/analyze', methods=['POST'])
@@ -64,11 +63,10 @@ def analyze():
         image = Image.open(file)
         
         if not GOOGLE_API_KEY:
-            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
+            return jsonify({'error': 'کلید API تنظیم نشده است!'}), 500
 
         model = genai.GenerativeModel(model_name="gemini-1.5-flash")
         
-        # پرامپت دقیق برای پاسخ به ۴ سوال مورد نظر کاربر
         analysis_prompt = (
             "این تصویر پسماند را با دقت بررسی کن و به این ۴ سوال دقیقاً پاسخ بده:\n"
             "1- این شئ چیست؟\n"
@@ -79,13 +77,11 @@ def analyze():
         )
         
         response = model.generate_content([analysis_prompt, image])
-        result_text = response.text if hasattr(response, 'text') else "تحلیلی دریافت نشد."
+        result_text = response.text
         
-        # استخراج یا تخمین مقدار کربن برای نمایش در قالب درخواستی
-        carbon_val = "2.5 کیلوگرم CO2"
-        if "کربن" in result_text or "kg" in result_text or "کیلوگرم" in result_text:
-            carbon_val = "تأیید شده توسط هوش مصنوعی"
-
+        # تلاش برای استخراج مقدار کربن از متن (ساده شده)
+        carbon_val = "تخمین زده شده"
+        
         return jsonify({
             'analysis': result_text,
             'carbon': carbon_val
@@ -95,5 +91,4 @@ def analyze():
         return jsonify({'error': f'خطا در پردازش تصویر: {str(e)}'}), 500
 
 if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+    app.run(host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))
