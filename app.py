@@ -2,116 +2,172 @@ import os
 import io
 import base64
 import logging
+import asyncio
 from flask import Flask, request, jsonify, render_template, send_from_directory
-from openai import OpenAI
+import google.generativeai as genai
 from PIL import Image
-from dotenv import load_dotenv
 
-# بارگذاری متغیرهای محیطی
-load_dotenv()
-
-# تنظیمات لاگ
+# --- تنظیمات لاگ برای عیب‌یابی حرفه‌ای ---
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+logger = logging.getLogger("EcoCycle_Brain")
 
 app = Flask(__name__, template_folder='templates')
 
-# --- پیکربندی هوش مصنوعی ---
-# کلید API از تنظیمات محیطی Render خوانده می‌شود
-client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
-MODEL_NAME = "gpt-3.5-turbo"
-VISION_MODEL = "gpt-4o-mini"
+# --- پیکربندی هوش مصنوعی (Gemini) ---
+# حتماً در Render متغیر GOOGLE_API_KEY را ست کن
+API_KEY = os.getenv("GOOGLE_API_KEY")
+if not API_KEY:
+    logger.error("CRITICAL ERROR: GOOGLE_API_KEY is missing!")
+    raise ValueError("Missing API Key")
 
-SYSTEM_PROMPT_CHAT = (
-    "You are the EcoCycle Smart Waste Assistant. Your goal is to help users "
-    "identify waste, provide eco-friendly advice, and answer questions about recycling. "
-    "Be concise, helpful, and friendly. Use Persian (Farsi) for all responses."
+genai.configure(api_key=API_KEY)
+
+# تعریف مدل‌ها
+# برای چت و تحلیل سریع از Flash استفاده می‌کنیم که بسیار قدرتمند و سریع است
+chat_model = genai.GenerativeModel('gemini-1.5-flash')
+vision_model = genai.GenerativeModel('gemini-1.5-flash')
+
+# --- سیستم پرامپت‌های فوق دقیق (Strict Prompts) ---
+
+# ۱. چت: فقط هم‌صحبت، بدون تعارفات اضافی
+PROMPT_CHAT = (
+    "You are the EcoCycle Assistant. Be a technical, direct, and helpful companion. "
+    "Avoid excessive politeness or robotic introductory phrases. "
+    "Answer environmental questions and chat naturally in Persian (Farsi). "
+    "Keep it concise and expert-level."
 )
 
-SYSTEM_PROMPT_ANALYSIS = (
-    "You are an expert environmental scientist. Analyze the provided image of an object. "
-    "Provide exactly four parts in your response, formatted clearly:\n"
-    "1. What is the object?\n"
-    "2. What is its use?\n"
-    "3. Where is it commonly used?\n"
-    "4. What materials is it made of?\n"
-    "Respond strictly in Persian (Farsi)."
+# ۲. تحلیل تصویر: دقیقاً ۴ مورد، بدون مقدمه و کلام اضافه
+PROMPT_ANALYSIS = (
+    "Analyze this image. You must provide EXACTLY these 4 points in Persian, "
+    "with no other text, no intro, and no outro:\n"
+    "۱. ماهیت شیء\n"
+    "۲. کاربرد شیء\n"
+    "۳. محل استفاده معمول\n"
+    "۴. مواد سازنده\n"
+    "Strictly follow this structure."
 )
 
-SYSTEM_PROMPT_CARBON = (
-    "Analyze the object in the image and estimate its carbon footprint/impact. "
-    "Provide ONLY a single line in this format: 'میزان کربن حاصل = [value/impact description]'. "
-    "Do not add any other text or explanations. Respond in Persian."
+# ۳. کربن: فقط یک خط، بدون هیچ حرف اضافه
+PROMPT_CARBON = (
+    "Analyze the carbon footprint of this object. "
+    "Respond ONLY with a single line in Persian: 'میزان کربن حاصل = [value/impact]'. "
+    "No other text allowed. No introduction. No conclusion."
 )
 
-# --- مسیرها (Routes) ---
+# --- هسته اصلی پردازش (The Core Logic) ---
+
+class EcoBrain:
+    """کلاس مدیریت تمام عملیات‌های هوشمند پروژه"""
+    
+    @staticmethod
+    async def process_chat(message: str):
+        try:
+            chat = chat_model.start_chat(history=[])
+            # اضافه کردن سیستم پرامپت در ابتدای گفتگو
+            full_query = f"{PROMPT_CHAT}\n\nUser: {message}"
+            response = await chat_model.generate_content_async(full_query)
+            return response.text.strip()
+        except Exception as e:
+            logger.error(f"Chat Engine Error: {e}")
+            return f"خطای سیستم چت: {str(e)}"
+
+    @staticmethod
+    async def process_analysis(image_bytes: bytes, action: str):
+        try:
+            img = Image.open(io.BytesIO(image_bytes))
+            
+            if action == "carbon":
+                prompt = PROMPT_CARBON
+            else:
+                prompt = PROMPT_ANALYSIS
+
+            # ارسال تصویر و پرامپت به مدل vision
+            response = await vision_model.generate_content_async([prompt, img])
+            return response.text.strip()
+        except Exception as e:
+            logger.error(f"Vision Engine Error: {e}")
+            return f"خطای تحلیل تصویر: {str(e)}"
+
+    @staticmethod
+    async def process_audio(audio_data: bytes):
+        """
+        این بخش آماده برای اتصال به Speech-to-Text است.
+        در فعلی‌ترین مرحله، خروجی شبیه‌سازی شده برای تست فرانت‌اند ارائه می‌شود.
+        """
+        try:
+            # در آینده اینجا از Google Cloud Speech-to-Text یا Whisper استفاده می‌شود
+            await asyncio.sleep(0.5) 
+            return "این یک متن نمونه از پردازش صوتی است."
+        except Exception as e:
+            logger.error(f"Audio Engine Error: {e}")
+            return "خطا در پردازش صدا."
+
+# نمونه‌سازی از مغز پروژه
+brain = EcoBrain()
+
+# --- مسیرهای API (The Routes) ---
 
 @app.route('/')
 def index():
+    """ارائه رابط کاربری اصلی"""
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
-def chat():
+async def chat_endpoint():
+    """اندپوینت چت با رعایت سرعت بالا"""
     data = request.get_json()
-    user_message = data.get("message", "")
-
-    if not user_message:
+    user_msg = data.get("message", "")
+    
+    if not user_msg:
         return jsonify({"error": "پیام خالی است"}), 400
 
-    try:
-        response = client.chat.completions.create(
-            model=MODEL_NAME,
-            messages=[
-                {"role": "system", "content": SYSTEM_PROMPT_CHAT},
-                {"role": "user", "content": user_message}
-            ],
-            max_tokens=300,
-            temperature=0.7
-        )
-        return jsonify({"reply": response.choices[0].message.content})
-    except Exception as e:
-        logger.error(f"Chat Error: {str(e)}")
-        return jsonify({"error": f"خطا: {str(e)}"}), 500
+    reply = await brain.process_chat(user_msg)
+    return jsonify({"reply": reply})
 
 @app.route('/analyze', methods=['POST'])
-def analyze():
+async def analyze_endpoint():
+    """اندپوینت تحلیل تصویر و کربن با تفکیک دقیق"""
     if 'image' not in request.files:
-        return jsonify({"error": "تصویری یافت نشد"}), 400
+        return jsonify({"error": "تصویری آپلود نشده است"}), 400
 
     file = request.files['image']
-    action = request.form.get('action', 'analyze')
-
+    action = request.form.get('action', 'analyze') # 'analyze' or 'carbon'
+    
     try:
-        image_bytes = file.read()
-        base64_image = base64.b64encode(image_bytes).decode('utf-8')
-        current_system_prompt = SYSTEM_PROMPT_CARBON if action == 'carbon' else SYSTEM_PROMPT_ANALYSIS
-
-        response = client.chat.completions.create(
-            model=VISION_MODEL,
-            messages=[
-                {"role": "system", "content": current_system_prompt},
-                {
-                    "role": "user",
-                    "content": [
-                        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}}
-                    ],
-                }
-            ],
-            max_tokens=500
-        )
-        return jsonify({"result": response.choices[0].message.content})
+        image_content = file.read()
+        result = await brain.process_analysis(image_content, action)
+        return jsonify({"result": result})
     except Exception as e:
-        logger.error(f"Analysis Error: {str(e)}")
-        return jsonify({"error": f"خطا: {str(e)}"}), 500
+        return jsonify({"error": str(e)}), 500
 
 @app.route('/transcribe', methods=['POST'])
-def transcribe():
-    return jsonify({"text": "متن تستی صوتی"})
+async def transcribe_endpoint():
+    """اندپوینت پردازش صوت"""
+    # در اینجا فایل صوتی از فرانت‌اند دریافت می‌شود
+    if 'audio' not in request.files:
+        return jsonify({"text": ""}) # یا خطا
+    
+    audio_file = request.files['audio']
+    text = await brain.process_audio(audio_file.read())
+    return jsonify({"text": text})
+
+# --- مدیریت فایل‌های استاتیک و دانلود تاریخچه ---
+
+@app.route('/download_history', methods=['GET'])
+def download_history():
+    """در آینده برای دانلود فایل TXT تاریخچه استفاده می‌شود"""
+    return jsonify({"message": "History download logic will be implemented here."})
 
 @app.route('/<path:path>')
-def send_static(path):
+def serve_static(path):
+    """خدمت به فایل‌های HTML و CSS/JS"""
     return send_from_directory('.', path)
 
+# --- اجرای سرور ---
+
 if __name__ == '__main__':
+    # استفاده از پورت استاندارد Render
     port = int(os.environ.get("PORT", 5000))
+    # اجرای اپلیکیشن به صورت همزمان (Async Friendly)
     app.run(host='0.0.0.0', port=port)
