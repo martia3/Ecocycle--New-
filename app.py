@@ -1,18 +1,16 @@
 import os
-import google.generativeai as genai
+from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
 
 app = Flask(__name__)
 
-# تنظیم کلید API
+# خواندن کلید API و راه‌اندازی کلاینت جدید گوگل
 API_KEY = os.getenv("GEMINI_API_KEY")
-if API_KEY:
-    genai.configure(api_key=API_KEY)
+client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# استفاده از مدل خالص، کلاسیک و اثبات‌شده‌ی gemini-pro
-model = genai.GenerativeModel('gemini-pro')
-vision_model = genai.GenerativeModel('gemini-pro-vision')
+# استفاده از مدل استاندارد و فعال گوگل
+MODEL_NAME = 'gemini-2.5-flash' # یا gemini-1.5-flash که روی تمام اکانت‌ها فعاله
 
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -31,11 +29,15 @@ def chat():
         if not user_message:
             return jsonify({'error': 'پیام خالی است.'}), 400
             
-        if not API_KEY:
+        if not client:
             return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
-        # فراخوانی مدل کلاسیک و خالص
-        response = model.generate_content(f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}")
+        # استفاده از ساختار جدید و قدرتمند کتابخانه گوگل
+        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+        )
         
         if response and response.text:
             return jsonify({'reply': response.text})
@@ -57,14 +59,17 @@ def analyze():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        if not API_KEY:
+        if not client:
             return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
         img = Image.open(filepath)
         prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
         
-        # استفاده از مدل خالص vision
-        response = vision_model.generate_content([prompt, img])
+        # ارسال تصویر و پرامپت با SDK جدید
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[prompt, img]
+        )
         
         return jsonify({'result': response.text})
 
