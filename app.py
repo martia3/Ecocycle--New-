@@ -5,12 +5,12 @@ from PIL import Image
 
 app = Flask(__name__)
 
-# خواندن کلید API و راه‌اندازی کلاینت جدید گوگل
+# راه‌اندازی کلاینت جدید گوگل
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# استفاده از مدل استاندارد و فعال گوگل
-MODEL_NAME = 'gemini-2.5-flash' # یا gemini-1.5-flash که روی تمام اکانت‌ها فعاله
+# استفاده از دقیقاً همان مدلی که گوگل در لاگ پیشنهاد داده
+MODEL_NAME = 'gemini-3.5-flash-lite'
 
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -32,7 +32,7 @@ def chat():
         if not client:
             return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
-        # استفاده از ساختار جدید و قدرتمند کتابخانه گوگل
+        # استفاده از مدل 3.5 که گوگل پیشنهاد داده
         prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -46,7 +46,7 @@ def chat():
             
     except Exception as e:
         print(f"CHAT ERROR: {str(e)}")
-        return jsonify({'error': f"خطا: {str(e)}"}), 500
+        return jsonify({'error': f"خطا در ارتباط با هوش مصنوعی: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -65,7 +65,7 @@ def analyze():
         img = Image.open(filepath)
         prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
         
-        # ارسال تصویر و پرامپت با SDK جدید
+        # ارسال تصویر با مدل 3.5
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=[prompt, img]
@@ -75,7 +75,7 @@ def analyze():
 
     except Exception as e:
         print(f"ANALYZE ERROR: {str(e)}")
-        return jsonify({'error': f"خطا: {str(e)}"}), 500
+        return jsonify({'error': f"خطا در تحلیل تصویر: {str(e)}"}), 500
         
     finally:
         if filepath and os.path.exists(filepath):
