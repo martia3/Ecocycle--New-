@@ -9,20 +9,19 @@ load_dotenv()
 
 app = Flask(__name__)
 
-# تنظیم کلید API گوگل
+# تنظیم کلید API گوگل جیمینی
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 if GOOGLE_API_KEY:
     genai.configure(api_key=GOOGLE_API_KEY)
 
-# استفاده از مدل‌های کاملاً تست شده و قدیمی‌تر که ارور 404 نمی‌دن
-TEXT_MODEL = "gemini-pro"
-VISION_MODEL = "gemini-pro-vision"
+# استفاده از همون مدلی که خواستی (gemini-3.5-flash)
+MODEL_NAME = "gemini-3.5-flash"
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# بخش چت (فقط متن)
+# مسیر چت آنلاین (متن)
 @app.route('/chat', methods=['POST'])
 def chat():
     data = request.get_json()
@@ -33,9 +32,9 @@ def chat():
 
     try:
         if not GOOGLE_API_KEY:
-            return jsonify({'response': 'خطا: API Key تنظیم نشده است.'})
+            return jsonify({'response': 'خطا: کلید GOOGLE_API_KEY تنظیم نشده است!'})
             
-        model = genai.GenerativeModel(TEXT_MODEL)
+        model = genai.GenerativeModel(MODEL_NAME)
         response = model.generate_content(user_message)
         
         return jsonify({'response': response.text})
@@ -43,42 +42,39 @@ def chat():
     except Exception as e:
         return jsonify({'response': f'خطا در چت: {str(e)}'})
 
-# بخش تحلیل تصویر (متن + عکس)
+# مسیر تحلیل تصویر (متن + عکس)
 @app.route('/analyze', methods=['POST'])
 def analyze():
     if 'image' not in request.files:
-        return jsonify({'error': 'تصویری یافت نشد.'}), 400
+        return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
 
     file = request.files['image']
     
     try:
         if not GOOGLE_API_KEY:
-            return jsonify({'error': 'API Key تنظیم نشده است.'})
+            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
         image = Image.open(file)
+        model = genai.GenerativeModel(MODEL_NAME)
         
-        # استفاده از مدل مخصوص بینایی
-        model = genai.GenerativeModel(VISION_MODEL)
-        
-        prompt = (
-            "Analyze this waste image and answer in Persian:\n"
-            "1. What is this object?\n"
-            "2. How to recycle it?\n"
-            "3. Where is it used?\n"
-            "4. What material is it made of?\n"
-            "Also, estimate the carbon footprint in kg."
+        analysis_prompt = (
+            "این تصویر پسماند را با دقت بررسی کن و به این ۴ سوال دقیقاً به زبان فارسی پاسخ بده:\n"
+            "1- این شئ چیست؟\n"
+            "2- چطور بازیافت میشود؟\n"
+            "3- کجا کاربرد دارد؟\n"
+            "4- از چه موادی ساخته شده است؟\n"
+            "همچنین در انتهای پاسخ، میزان تخمینی کربن حاصل از آن را مشخص کن."
         )
         
-        # ارسال ترکیب عکس و متن به مدل Vision
-        response = model.generate_content([prompt, image])
+        response = model.generate_content([analysis_prompt, image])
         
         return jsonify({
             'analysis': response.text,
-            'carbon': "محاسبه شده توسط هوش مصنوعی"
+            'carbon': 'محاسبه شده توسط هوش مصنوعی'
         })
 
     except Exception as e:
-        return jsonify({'error': f'خطا در تحلیل تصویر: {str(e)}'})
+        return jsonify({'error': f'خطا در پردازش تصویر: {str(e)}'}), 500
 
 if __name__ == '__main__':
     port = int(os.environ.get('PORT', 5000))
