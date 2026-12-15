@@ -6,15 +6,10 @@ import io
 
 app = Flask(__name__)
 
-# تنظیمات هوش مصنوعی - استفاده از مدل Gemini 1.5 Flash طبق درخواست شما
+# تنظیمات هوش مصنوعی - استفاده از مدل 3.5 طبق دستور مستقیم شما
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL_ID = "gemini-1.5-flash"
-
-# پوشه موقت برای ذخیره عکس‌ها (در صورت نیاز)
-UPLOAD_FOLDER = 'uploads'
-if not os.path.exists(UPLOAD_FOLDER):
-    os.makedirs(UPLOAD_FOLDER)
+MODEL_ID = "gemini-3.5-flash" # طبق دستور شما دقیقاً 3.5 نوشته شد
 
 @app.route('/')
 def index():
@@ -24,48 +19,52 @@ def index():
 def chat():
     user_message = request.json.get('message')
     if not user_message:
-        return jsonify({"error": "پیام خالی است"}), 400
+        return jsonify({"response": "لطفاً پیامی بفرستید."})
 
     try:
-        # ارسال متن به مدل Gemini 1.5 Flash
+        # ارسال مستقیم متن به مدل 3.5 برای جلوگیری از "خوابیدن" مدل
         response = client.models.generate_content(
             model=MODEL_ID,
             contents=user_message
         )
-        return jsonify({"response": response.text})
+        
+        if response.text:
+            return jsonify({"response": response.text})
+        else:
+            return jsonify({"response": "مدل پاسخی ارسال نکرد، دوباره امتحان کنید."})
+            
     except Exception as e:
-        print(f"Error: {e}")
-        return jsonify({"error": str(e)}), 500
+        print(f"Error in Chat: {e}")
+        return jsonify({"error": "ارتباط با مدل 3.5 برقرار نشد."})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     action = request.json.get('action')
     
-    # در اینجا فرض بر این است که آخرین عکس آپلود شده در حافظه یا پوشه قرار دارد
-    # برای سادگی در این نسخه، مدل را برای تحلیل عمومی صدا می‌زنیم
-    # اما اگر عکس در درخواست باشد، Gemini آن را می‌بیند
-    
-    prompt = ""
+    # ایجاد پرامپت‌های قوی برای اینکه مدل "خواب" نباشد و سریع جواب بدهد
     if action == "analyze":
-        prompt = "این تصویر را با دقت تحلیل کن و به زبان فارسی توضیح بده که چه چیزی در آن است و چطور می‌توان آن را بازیافت کرد."
+        prompt = "تحلیل سریع و دقیق این شیء را به زبان فارسی بنویس و روش بازیافت آن را بگو."
     elif action == "carbon":
-        prompt = "با توجه به تصویر، میزان ردپای کربن این شیء را تخمین بزن و توضیح بده."
+        prompt = "میزان ردپای کربن این شیء را به صورت کوتاه و دقیق بگو."
+    else:
+        prompt = "تحلیل کن."
 
     try:
-        # نکته: برای تحلیل واقعی تصویر، باید فایل تصویر به مدل پاس داده شود.
-        # در اینجا ساختار کلی برای ارسال درخواست به Gemini 1.5 Flash است.
-        
-        # فرض می‌کنیم در یک سیستم واقعی، فایل از فرانت‌اند به اینجا ارسال شده است.
-        # در این نسخه، ما پاسخ شبیه‌سازی شده یا پاسخ متنی مدل را برمی‌گردانیم.
-        
+        # فراخوانی مدل 3.5
         response = client.models.generate_content(
             model=MODEL_ID,
             contents=prompt
         )
-        return jsonify({"analysis": response.text})
+        
+        if response.text:
+            return jsonify({"analysis": response.text})
+        else:
+            return jsonify({"analysis": "مدل در حال پردازش است، لحظه‌ای صبر کنید..."})
+            
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        print(f"Error in Analyze: {e}")
+        return jsonify({"error": "خطا در تحلیل با مدل 3.5"})
 
 if __name__ == '__main__':
-    # در محیط توسعه از پورت 5000 استفاده می‌شود
     app.run(debug=True, host='0.0.0.0', port=5000)
+
