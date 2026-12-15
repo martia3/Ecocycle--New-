@@ -4,10 +4,12 @@ from google import genai
 
 app = Flask(__name__)
 
-# کلید و مدل هوش مصنوعی (همون نسخه استانداردی که قبلاً جواب گرفتیم)
+# تنظیمات هوش مصنوعی - اصلاح شده بر اساس پیشنهاد گوگل در خطا
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL_ID = "gemini-1.5-flash"
+
+# مدل جدیدی که گوگل در خطای تو پیشنهاد داده بود
+MODEL_ID = "gemini-3.8-flash" 
 
 @app.route('/')
 def index():
@@ -27,7 +29,7 @@ def chat():
         return jsonify({"response": response.text})
     except Exception as e:
         print(f"Chat Error: {e}")
-        return jsonify({"error": "خطا در ارتباط با سرور."})
+        return jsonify({"error": f"خطا در هوش مصنوعی: {str(e)}"})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -36,7 +38,7 @@ def analyze():
     
     try:
         if action == "analyze":
-            prompt = "این شیء پسماند را تحلیل کن، جنس آن را بگو و روش بازیافت آن را به زبان فارسی کامل شرح بده."
+            prompt = "این پسماند را تحلیل کن، جنس آن را بگو و روش بازیافت آن را به زبان فارسی کامل شرح بده."
         elif action == "carbon":
             prompt = "میزان ردپای کربن این پسماند را محاسبه کن و به زبان فارسی با واحد مربوطه اعلام کن."
         else:
@@ -49,7 +51,7 @@ def analyze():
         return jsonify({"analysis": response.text})
     except Exception as e:
         print(f"Analyze Error: {e}")
-        return jsonify({"error": "خطا در تحلیل هوشمند."})
+        return jsonify({"error": f"خطا در تحلیل: {str(e)}"})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
