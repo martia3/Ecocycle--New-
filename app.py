@@ -1,81 +1,82 @@
 import os
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, request, jsonify
+from google import genai
+from google.genai import types
 from PIL import Image
-import google.generativeai as genai
-from dotenv import load_dotenv
-
-# بارگذاری متغیرهای محیطی
-load_dotenv()
+import io
 
 app = Flask(__name__)
 
-# تنظیم کلید API گوگل جیمینی
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-if GOOGLE_API_KEY:
-    genai.configure(api_key=GOOGLE_API_KEY)
+# --- تنظیمات ---
+# در Render حتماً باید در قسمت Environment Variables، کلید زیر را اضافه کنی
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
-# استفاده از همون مدلی که خواستی (gemini-3.5-flash)
-MODEL_NAME = "gemini-3.5-flash"
+if not GEMINI_API_KEY:
+    print("⚠️ WARNING: GEMINI_API_KEY is not set! AI features will not work.")
 
-@app.route('/')
-def index():
-    return render_template('index.html')
+# راه اندازی کلاینت Gemini
+client = genai.Client(api_key=GEMINI_API_KEY)
+MODEL_ID = "gemini-1.5-flash"
 
-# مسیر چت آنلاین (متن)
-@app.route('/chat', methods=['POST'])
+# --- مسیرهای API ---
+
+@app.route("/chat", methods=["POST"])
 def chat():
-    data = request.get_json()
-    user_message = data.get('message', '')
-    
-    if not user_message:
-        return jsonify({'response': 'لطفاً پیامی وارد کنید.'}), 400
-
+    """مدیریت چت متنی با EcoCycle"""
     try:
-        if not GOOGLE_API_KEY:
-            return jsonify({'response': 'خطا: کلید GOOGLE_API_KEY تنظیم نشده است!'})
-            
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content(user_message)
-        
-        return jsonify({'response': response.text})
-        
-    except Exception as e:
-        return jsonify({'response': f'خطا در چت: {str(e)}'})
+        data = request.get_json()
+        if not data or "message" not in data:
+            return jsonify({"error": "پیام ارسال نشده است."}), 400
 
-# مسیر تحلیل تصویر (متن + عکس)
-@app.route('/analyze', methods=['POST'])
-def analyze():
-    if 'image' not in request.files:
-        return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
+        user_message = data["message"]
 
-    file = request.files['image']
-    
-    try:
-        if not GOOGLE_API_KEY:
-            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
-
-        image = Image.open(file)
-        model = genai.GenerativeModel(MODEL_NAME)
-        
-        analysis_prompt = (
-            "این تصویر پسماند را با دقت بررسی کن و به این ۴ سوال دقیقاً به زبان فارسی پاسخ بده:\n"
-            "1- این شئ چیست؟\n"
-            "2- چطور بازیافت میشود؟\n"
-            "3- کجا کاربرد دارد؟\n"
-            "4- از چه موادی ساخته شده است؟\n"
-            "همچنین در انتهای پاسخ، میزان تخمینی کربن حاصل از آن را مشخص کن."
+        # ارسال درخواست به Gemini
+        response = client.models.generate_content(
+            model=MODEL_ID,
+            contents=f"You are EcoCycle, a smart waste assistant. Help the user with recycling and environment questions in Persian. User says: {user_message}"
         )
-        
-        response = model.generate_content([analysis_prompt, image])
-        
-        return jsonify({
-            'analysis': response.text,
-            'carbon': 'محاسبه شده توسط هوش مصنوعی'
-        })
+
+        return jsonify({"reply": response.text})
 
     except Exception as e:
-        return jsonify({'error': f'خطا در پردازش تصویر: {str(e)}'}), 500
+        print(f"Chat Error: {e}")
+        return jsonify({"error": str(e)}), 500
 
-if __name__ == '__main__':
-    port = int(os.environ.get('PORT', 5000))
-    app.run(host='0.0.0.0', port=port)
+
+@app.route("/analyze", methods=["POST"])
+def analyze():
+    """تحلیل تصویر (تشخیص زباله یا کربن)"""
+    try:
+        if 'image' not in request.files:
+            return jsonify({"error": "تصویری یافت نشد."}), 400
+
+        file = request.files['image']
+        action = request.form.get("action", "analyze") # 'analyze' or 'carbon'
+
+        # تبدیل فایل به فرمت قابل فهم برای PIL و Gemini
+        img_bytes = file.read()
+        img = Image.open(io.BytesIO(img_bytes))
+
+        # تنظیم پرامپت بر اساس نوع اکشن
+        if action == "carbon":
+            prompt = "Analyze this image for carbon footprint or environmental impact. Be concise in Persian."
+        else:
+            prompt = "Identify the waste object in this image and tell me how to recycle it properly. Respond in Persian."
+
+        # ارسال تصویر و متن به Gemini
+        response = client.models.generate_content(
+            model=MODEL_ID,
+            contents=[prompt, img]
+        )
+
+        return jsonify({"result": response.text})
+
+    except Exception as e:
+        print(f"Analysis Error: {e}")
+        return jsonify({"error": str(e)}), 500
+
+
+if __name__ == "__main__":
+    # اجرای محلی
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
