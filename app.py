@@ -1,56 +1,39 @@
-from flask import Flask, request, jsonify
-from google import genai
-from PIL import Image
-import io
 import os
+from flask import Flask, render_template, request, jsonify
+from google import genai # تغییر کرد بر اساس لیست تو
 
 app = Flask(__name__)
 
+# تنظیمات API
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY)
-MODEL_ID = "gemini-3.5-flash"
 
-# اضافه کردن / در انتهای مسیرها برای جلوگیری از خطای 404
-@app.route("/chat", methods=["POST"])
-@app.route("/chat/", methods=["POST"])
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+@app.route('/chat', methods=['POST'])
 def chat():
+    user_message = request.json.get("message")
+    if not user_message:
+        return jsonify({"error": "پیام خالی است"}), 400
+
     try:
-        data = request.get_json()
-        if not data or "message" not in data:
-            return jsonify({"error": "پیام ارسال نشده است."}), 400
-
-        user_message = data["message"]
+        # استفاده از متد جدید کتابخانه google-genai
         response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=f"You are EcoCycle, a smart waste assistant. Help the user with recycling and environment questions in Persian. User says: {user_message}"
+            model="gemini-2.0-flash", # یا هر مدلی که در اکانتت داری
+            contents=user_message
         )
-        return jsonify({"reply": response.text})
+        ai_response = response.text
+        return jsonify({"response": ai_response})
     except Exception as e:
-        return jsonify({"error": str(e)}), 500
+        print(f"Error: {e}")
+        return jsonify({"error": f"خطا در ارتباط: {str(e)}"}), 500
 
-@app.route("/analyze", methods=["POST"])
-@app.route("/analyze/", methods=["POST"])
+@app.route('/analyze', methods=['POST'])
 def analyze():
-    try:
-        if 'image' not in request.files:
-            return jsonify({"error": "تصویری یافت نشد."}), 400
+    # در آینده برای ارسال عکس از کتابخانه Pillow که در لیستت بود استفاده می‌کنیم
+    return jsonify({"analysis": "در حال آماده‌سازی برای پردازش تصویر..."})
 
-        file = request.files['image']
-        action = request.form.get("action", "analyze")
-
-        img_bytes = file.read()
-        img = Image.open(io.BytesIO(img_bytes))
-
-        prompt = "Analyze this image for recycling in Persian." if action != "carbon" else "Analyze carbon footprint in Persian."
-
-        response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=[prompt, img]
-        )
-        return jsonify({"result": response.text})
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+if __name__ == '__main__':
+    app.run(debug=True)

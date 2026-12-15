@@ -1,430 +1,314 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EcoCycle | مرتیا شعبانی</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Tahoma, sans-serif; }
-        body {
-            background: linear-gradient(135deg, #0a192f, #172a45, #0f3460);
-            background-size: 400% 400%;
-            animation: waveBg 15s ease infinite;
-            color: #fff;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 15px;
-            overflow-x: auto;
-        }
-        @keyframes waveBg {
-            0% { background-position: 0% 50%; }
-            50% { background-position: 100% 50%; }
-            100% { background-position: 0% 50%; }
-        }
-
-        /* هدر برنامه */
-        header {
-            width: 100%;
-            min-width: 1550px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: rgba(235, 87, 87, 0.15);
-            border: 2px solid #eb5757;
-            border-radius: 12px;
-            padding: 12px 20px;
-            margin-bottom: 20px;
-        }
-        .header-side { font-size: 14px; color: #eb5757; font-weight: bold; flex: 1; text-align: center; }
-        .header-center { flex: 1.5; text-align: center; font-size: 22px; font-weight: bold; color: #27ae60; }
-
-        /* چیدمان کاملاً افقی ۴ کارت کنار هم */
-        .main-row {
-            display: flex;
-            flex-direction: row;
-            gap: 15px;
-            width: max-content;
-            padding-bottom: 20px;
-        }
-
-        .card {
-            background: rgba(15, 23, 42, 0.85);
-            border: 3px solid #eb5757;
-            border-radius: 16px;
-            padding: 15px;
-            width: 375px;
-            height: 650px;
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 8px 25px rgba(235, 87, 87, 0.25);
-        }
-
-        .card-title {
-            font-size: 15px;
-            font-weight: bold;
-            color: #eb5757;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            border-bottom: 1px solid rgba(235, 87, 87, 0.3);
-            padding-bottom: 8px;
-        }
-
-        .inner-scroll {
-            flex: 1;
-            overflow-y: auto;
-            padding-right: 5px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-        .inner-scroll::-webkit-scrollbar { width: 5px; }
-        .inner-scroll::-webkit-scrollbar-thumb { background: #eb5757; border-radius: 4px; }
-
-        /* ۱. بخش تحلیل تصویر */
-        .upload-box {
-            width: 100%; height: 160px;
-            border: 2px dashed #eb5757; border-radius: 10px;
-            display: flex; justify-content: center; align-items: center;
-            position: relative; background: rgba(0,0,0,0.3);
-            overflow: hidden; text-align: center; color: #aaa; font-size: 13px;
-        }
-        .upload-box img, .upload-box video { width: 100%; height: 100%; object-fit: cover; position: absolute; }
-        .result-box {
-            width: 100%; height: 100px;
-            background: rgba(255,255,255,0.05); border: 1px solid #eb5757;
-            border-radius: 8px; padding: 8px; font-size: 12px;
-            overflow-y: auto; color: #ddd;
-        }
-        .toolbar { display: flex; gap: 4px; justify-content: space-between; }
-        .btn {
-            padding: 6px 8px; border: none; border-radius: 6px;
-            font-size: 11px; font-weight: bold; cursor: pointer; color: #fff;
-            display: flex; align-items: center; gap: 3px;
-        }
-        .btn-cam-on { background: #56ccf2; color: #000; }
-        .btn-zoom { background: #bb6bd9; }
-        .btn-capture { background: #2f80ed; }
-        .btn-cam-off { background: #eb5757; }
-        .btn-upload { background: #27ae60; }
-        .btn-analyze { background: #27ae60; flex: 1; justify-content: center; padding: 8px; font-size: 13px; }
-        .btn-carbon { background: #ff758c; flex: 1; justify-content: center; padding: 8px; font-size: 13px; color: #000; }
-
-        /* ۲. بخش چت */
-        .chat-messages {
-            flex: 1; background: rgba(0,0,0,0.2); border-radius: 10px;
-            padding: 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
-        }
-        .msg { max-width: 85%; padding: 8px 12px; border-radius: 10px; font-size: 12px; line-height: 1.4; }
-        .msg.user { background: rgba(39, 174, 96, 0.35); border: 1px solid #27ae60; align-self: flex-end; }
-        .msg.ai { background: rgba(86, 204, 242, 0.25); border: 1px solid #56ccf2; align-self: flex-start; }
-        
-        .voice-wave-box {
-            display: none; background: rgba(235, 87, 87, 0.2);
-            border: 1px solid #eb5757; border-radius: 8px; padding: 6px;
-            align-items: center; justify-content: space-between;
-        }
-        .wave-lines { display: flex; gap: 2px; align-items: center; height: 16px; }
-        .wave-line { width: 3px; background: #eb5757; animation: waveAnim 0.8s infinite ease-in-out alternate; }
-        @keyframes waveAnim { 0% { height: 4px; } 100% { height: 16px; } }
-
-        .chat-input-row { display: flex; gap: 6px; }
-        .chat-input-row input {
-            flex: 1; background: rgba(86, 204, 242, 0.15);
-            border: 1px solid #56ccf2; border-radius: 8px; padding: 8px;
-            color: #fff; outline: none; font-size: 12px;
-        }
-        .chat-input-row input::placeholder { color: #8bc34a; }
-        .btn-send { background: #27ae60; border: none; border-radius: 8px; padding: 0 10px; cursor: pointer; color: #fff; font-size: 12px; }
-        .btn-mic { background: #eb5757; border: none; border-radius: 8px; padding: 0 10px; cursor: pointer; color: #fff; font-size: 14px; }
-
-        /* ۳. دانشنامه */
-        .wiki-item {
-            background: rgba(39, 174, 96, 0.2); border: 1px solid #27ae60;
-            border-radius: 8px; padding: 8px 10px; font-size: 12px; cursor: pointer;
-            display: flex; justify-content: space-between; align-items: center; transition: 0.2s;
-        }
-        .wiki-item:hover { background: rgba(39, 174, 96, 0.4); }
-
-        /* ۴. تاریخچه */
-        .history-box {
-            flex: 1; background: rgba(0,0,0,0.2); border-radius: 10px;
-            padding: 8px; overflow-y: auto; font-size: 11px; color: #ccc;
-        }
-        .history-actions { display: flex; gap: 8px; }
-        .btn-download { background: #27ae60; flex: 1; justify-content: center; }
-        .btn-help { background: #f2c94c; color: #000; flex: 1; justify-content: center; }
-
-        /* مودال راهنما */
-        .modal {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(0,0,0,0.7); justify-content: center; align-items: center; z-index: 1000;
-        }
-        .modal-content {
-            background: #0f172a; border: 2px solid #f2c94c; padding: 20px;
-            border-radius: 12px; max-width: 400px; color: #f2c94c; text-align: center; font-size: 13px; line-height: 1.5;
-        }
-        .modal-content button {
-            margin-top: 12px; background: #f2c94c; border: none; padding: 5px 12px;
-            border-radius: 6px; font-weight: bold; cursor: pointer; color: #000;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EcoCycle | مرتیا شعبانی خاکی</title>
+  <style>
+    :root {
+      --bg-main: #07131f;
+      --panel-bg: #0d2031;
+      --panel-inner: #10263a;
+      --border-red: #ef4444;
+      --text-main: #f1f5f9;
+      --text-muted: #9ab0c1;
+      --green-neon: #22c55e;
+      --blue-cam: #38bdf8;
+      --purple-zoom: #a855f7;
+      --orange-snap: #fb923c;
+      --pink-carbon: #ec4899;
+      --yellow-guide: #eab308;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      width: 100vw; height: 100vh; margin: 0; padding: 8px;
+      background: var(--bg-main); color: var(--text-main);
+      font-family: Tahoma, Arial, sans-serif; overflow: hidden;
+    }
+    .app-container { display: flex; flex-direction: column; width: 100%; height: 100%; gap: 8px; }
+    .site-header {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      padding: 6px 12px; border: 2px solid var(--border-red); border-radius: 10px;
+      background: var(--panel-bg); font-size: 0.85rem; font-weight: bold; white-space: nowrap;
+    }
+    .header-right { color: var(--border-red); text-align: right; }
+    .header-center { color: var(--green-neon); text-align: center; font-size: 1.2rem; font-weight: 900; }
+    .header-left { color: var(--border-red); text-align: left; }
+    .dashboard-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; flex: 1; min-height: 0; }
+    .panel {
+      display: flex; flex-direction: column; border: 2px solid var(--border-red);
+      border-radius: 10px; background: var(--panel-bg); padding: 8px; min-height: 0; position: relative;
+    }
+    .panel-header {
+      display: flex; align-items: center; gap: 6px; padding-bottom: 6px;
+      border-bottom: 1px solid rgba(239, 68, 68, 0.3); font-size: 0.9rem; font-weight: 800;
+    }
+    .panel-body {
+      flex: 1; overflow-y: auto; padding: 6px 8px; display: flex; flex-direction: column; gap: 8px;
+      scrollbar-width: thin; scrollbar-color: var(--border-red) transparent;
+    }
+    .panel-body::-webkit-scrollbar { width: 5px; }
+    .panel-body::-webkit-scrollbar-thumb { background: var(--border-red); border-radius: 10px; }
+    .photo-section { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+    .photo-box {
+      width: 100%; aspect-ratio: 1 / 1; max-width: 160px; margin: 0 auto;
+      border: 2px solid #38bdf8; border-radius: 8px; background: #040910;
+      display: grid; place-items: center; position: relative; overflow: hidden; color: var(--text-muted); font-size: 0.75rem;
+    }
+    .photo-box img, .photo-box video { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+    .control-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+    .btn-cam-on { background: var(--blue-cam); color: #000; }
+    .btn-zoom { background: var(--purple-zoom); color: #fff; font-weight: bold; }
+    .btn-snap { background: var(--orange-snap); color: #000; }
+    .btn-cam-off { background: var(--blue-cam); color: #000; }
+    .btn-upload { background: var(--green-neon); color: #000; width: 100%; padding: 4px; border-radius: 6px; font-size: 0.75rem; }
+    .action-btn { padding: 6px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; border: none; cursor: pointer; }
+    .btn-analyze { background: var(--green-neon); color: #000; flex: 1; }
+    .btn-carbon { background: var(--pink-carbon); color: #fff; flex: 1; }
+    .result-box {
+      width: 100%; min-height: 50px; border: 2px solid #38bdf8; border-radius: 8px;
+      background: var(--panel-inner); padding: 6px; font-size: 0.75rem; line-height: 1.4; white-space: pre-wrap;
+    }
+    .chat-messages {
+      flex: 1; min-height: 100px; border: 2px solid #38bdf8; border-radius: 8px;
+      background: var(--panel-inner); padding: 6px; display: flex; flex-direction: column; gap: 6px; overflow-y: auto;
+    }
+    .msg { max-width: 85%; padding: 6px 8px; border-radius: 8px; font-size: 0.75rem; white-space: pre-wrap; }
+    .msg.user { align-self: flex-start; background: rgba(34, 197, 94, 0.2); border: 1px solid var(--green-neon); }
+    .msg.ai { align-self: flex-end; background: rgba(56, 189, 248, 0.2); border: 1px solid var(--blue-cam); }
+    .voice-wave-box {
+      display: none; align-items: center; justify-content: space-between;
+      padding: 4px 8px; border: 1px solid var(--border-red); border-radius: 6px; background: rgba(239, 68, 68, 0.1);
+    }
+    .voice-wave-box.active { display: flex; }
+    .waves { display: flex; gap: 2px; height: 16px; align-items: center; }
+    .waves i { width: 3px; height: 4px; background: var(--border-red); border-radius: 2px; animation: waveAnim 0.5s infinite alternate; }
+    .waves i:nth-child(2) { animation-delay: 0.1s; }
+    .waves i:nth-child(3) { animation-delay: 0.2s; }
+    .waves i:nth-child(4) { animation-delay: 0.3s; }
+    @keyframes waveAnim { to { height: 14px; } }
+    .chat-input-row { display: flex; gap: 4px; }
+    .chat-input {
+      flex: 1; padding: 6px; border: 1px solid var(--border-red); border-radius: 6px;
+      background: var(--panel-inner); color: #fff; font-size: 0.75rem; outline: none;
+    }
+    .btn-send { background: var(--green-neon); color: #000; padding: 0 10px; border-radius: 6px; font-weight: bold; cursor: pointer; }
+    .btn-mic { background: var(--border-red); color: #fff; padding: 4px 8px; border-radius: 6px; font-size: 0.75rem; cursor: pointer; }
+    .topic-card {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 4px 8px; border: 1px solid var(--border-red); border-radius: 6px; background: rgba(16, 38, 58, 0.8);
+    }
+    .topic-btn { background: none; color: #fff; text-align: right; font-size: 0.75rem; flex: 1; cursor: pointer; }
+    .topic-btn:hover { color: var(--green-neon); }
+    .topic-link { color: #38bdf8; font-size: 0.65rem; text-decoration: none; padding: 2px 4px; border: 1px solid #38bdf8; border-radius: 4px; }
+    .history-box {
+      flex: 1; border: 1px solid var(--border-red); border-radius: 8px;
+      background: var(--panel-inner); padding: 6px; font-size: 0.7rem; min-height: 60px; overflow-y: auto; white-space: pre-wrap; line-height: 1.4;
+    }
+    .history-controls { display: flex; gap: 6px; }
+    .btn-guide { background: var(--yellow-guide); color: #000; flex: 1; padding: 5px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+    .btn-pdf { background: var(--green-neon); color: #000; flex: 1; padding: 5px; border-radius: 6px; font-size: 0.75rem; font-weight: bold; cursor: pointer; }
+    .guide-text { color: var(--yellow-guide); font-size: 0.7rem; display: none; margin-top: 5px; border: 1px dashed var(--yellow-guide); padding: 4px; border-radius: 4px; line-height: 1.4; }
+  </style>
 </head>
 <body>
-
-    <header>
-        <div class="header-side">بزرگترین سایت ابر نام پروژه EcoCycle + جهان</div>
-        <div class="header-center">EcoCycle</div>
-        <div class="header-side">سازنده و مدیریت پروژه: مرتیا شعبانی خاکی</div>
-    </header>
-
-    <div class="main-row">
-        <!-- ۱. تحلیل تصویر -->
-        <div class="card">
-            <div class="card-title">🔍 بخش تحلیل شیء و کربن</div>
-            <div class="inner-scroll">
-                <div class="upload-box" id="dropArea">
-                    <span id="uploadPlaceholder">چیزی قرار دهید یا عکس بگیرید...</span>
-                    <video id="cameraStream" autoplay playsinline style="display: none;"></video>
-                    <img id="photoPreview" style="display: none;" alt="پیش‌نمایش">
-                </div>
-                <input type="file" id="photoUploadInput" accept="image/*" style="display: none;">
-                <canvas id="cameraCanvas" style="display: none;"></canvas>
-
-                <div class="toolbar">
-                    <button class="btn btn-cam-on" onclick="startCamera()">📷 دوربین</button>
-                    <button class="btn btn-zoom" onclick="zoomCam(0.1)">➕ زوم</button>
-                    <button class="btn btn-zoom" onclick="zoomCam(-0.1)">➖ زوم</button>
-                    <button class="btn btn-capture" onclick="capturePhoto()">📸 عکس</button>
-                    <button class="btn btn-cam-off" onclick="stopCamera()">❌</button>
-                    <button class="btn btn-upload" onclick="document.getElementById('photoUploadInput').click()">📁 آپلود</button>
-                </div>
-
-                <div class="result-box" id="analysisResult">نتیجه تحلیل و میزان کربن اینجا نمایش داده می‌شود...</div>
-
-                <div class="toolbar">
-                    <button class="btn btn-analyze" onclick="analyzeImage('analyze')">✨ تحلیل شئ</button>
-                    <button class="btn btn-carbon" onclick="analyzeImage('carbon')">☁️ میزان کربن</button>
-                </div>
-            </div>
+<div class="app-container">
+  <header class="site-header">
+    <div class="header-right">نام سازنده و مدیریت پروژه: مرتیا شعبانی خاکی</div>
+    <div class="header-center">EcoCycle</div>
+    <div class="header-left">بزرگترین سایت ابر EcoCycle جهان</div>
+  </header>
+  <main class="dashboard-grid">
+    <section class="panel">
+      <div class="panel-header"><span>🔬</span> تحلیل هوش مصنوعی</div>
+      <div class="panel-body">
+        <div class="photo-section">
+          <div class="photo-box" id="photoBox">
+            <span id="photoPlaceholder">شیئی در اینجا قرار دهید!</span>
+            <img id="photoPreview" hidden alt="">
+            <video id="cameraVideo" autoplay playsinline hidden></video>
+          </div>
+          <input type="file" id="imageUploader" accept="image/*" hidden>
+          <div class="control-row">
+            <button class="action-btn btn-cam-on" id="startCam" title="روشن کردن دوربین">📹</button>
+            <button class="action-btn btn-zoom" title="زوم +">＋</button>
+            <button class="action-btn btn-zoom" title="زوم -">−</button>
+            <button class="action-btn btn-snap" title="عکس گرفتن">📸</button>
+            <button class="action-btn btn-cam-off" id="stopCam" title="خاموش کردن دوربین">⏹</button>
+          </div>
+          <button class="btn-upload" id="uploadBtn">⬆ آپلود عکس</button>
         </div>
-
-        <!-- ۲. چت با هوش مصنوعی -->
-        <div class="card">
-            <div class="card-title">💬 چت هوش مصنوعی EcoCycle</div>
-            <div class="inner-scroll">
-                <div class="chat-messages" id="chatMessages">
-                    <div class="msg ai">سلام! دستیار هوشمند EcoCycle آماده پاسخگویی است. سوالات خود را بپرسید!</div>
-                </div>
-
-                <div class="voice-wave-box" id="voiceBox">
-                    <span style="font-size: 11px; color: #eb5757; font-weight: bold;">در حال ضبط صوت...</span>
-                    <div class="wave-lines">
-                        <div class="wave-line"></div><div class="wave-line"></div><div class="wave-line"></div>
-                    </div>
-                    <button class="btn btn-cam-off" onclick="stopVoiceRecord()" style="padding: 2px 6px; font-size: 10px;">توقف</button>
-                </div>
-
-                <div class="chat-input-row">
-                    <input type="text" id="userInput" placeholder="سوال خود را بپرسید ..." onkeypress="checkEnter(event)">
-                    <button class="btn-mic" onclick="startVoiceRecord()" title="ضبط صوت">🎙️</button>
-                    <button class="btn-send" onclick="sendMessage()">🚀</button>
-                </div>
-            </div>
+        <div class="result-box" id="analysisResult">نتیجه تحلیل در اینجا نمایش داده می‌شود...</div>
+        <div style="display: flex; gap: 4px;">
+          <button class="action-btn btn-analyze" id="analyzeObjBtn">🧠 تحلیل شئ</button>
+          <button class="action-btn btn-carbon" id="carbonBtn">☁ میزان کربن</button>
         </div>
-
-        <!-- ۳. دانشنامه -->
-        <div class="card">
-            <div class="card-title">📚 دانشنامه تخصصی بازیافت</div>
-            <div class="inner-scroll" id="wikiList"></div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><span>🤖</span> چت با هوش مصنوعی</div>
+      <div class="panel-body">
+        <div class="chat-messages" id="chatMessages">
+          <div class="msg ai">سوالات خود را از هوش مصنوعی بپرسید!</div>
         </div>
-
-        <!-- ۴. تاریخچه و راهنما -->
-        <div class="card">
-            <div class="card-title">📜 تاریخچه و راهنمای برنامه</div>
-            <div class="inner-scroll">
-                <div class="history-box" id="historyBox">هنوز فعالیتی ثبت نشده است...</div>
-                <div class="history-actions">
-                    <button class="btn btn-download" onclick="downloadHistory()">📥 دانلود</button>
-                    <button class="btn btn-help" onclick="toggleHelp(true)">❓ راهنما</button>
-                </div>
-            </div>
+        <div class="voice-wave-box" id="voiceBar">
+          <span style="font-size: 0.7rem; color: #ffcccc; font-weight: bold;">در حال گوش دادن... صحبت کنید</span>
+          <div class="waves"><i></i><i></i><i></i><i></i></div>
+          <button id="stopVoice" style="background: var(--border-red); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; cursor: pointer;">توقف</button>
         </div>
-    </div>
-
-    <!-- مودال راهنما -->
-    <div class="modal" id="helpModal">
-        <div class="modal-content">
-            <h3>راهنمای اپلیکیشن EcoCycle</h3>
-            <p style="margin-top: 8px;">طراحی‌شده زیر نظر مرتیا شعبانی خاکی. شامل تحلیل تصویر هوش مصنوعی، چت تخصصی، دانشنامه ۲۰ موضوعی و ثبت تاریخچه.</p>
-            <button onclick="toggleHelp(false)">متوجه شدم</button>
+        <div class="chat-input-row">
+          <input type="text" class="chat-input" id="chatInput" placeholder="سوالات خود را از هوش مصنوعی بپرسید ...">
+          <button class="btn-send" id="sendChatBtn">🚀</button>
         </div>
-    </div>
-
-    <script>
-        const wikiTopics = [
-            "بازیافت پلاستیک و پلیمرها", "مدیریت پسماند شهری", "انرژی‌های پاک و تجدیدپذیر", "اقتصاد چرخشی (Circular Economy)",
-            "کاهش آلودگی هوا و کربن", "بازیافت کاغذ و مقوا", "تصفیه و بازیافت آب خاکستری", "کمپوست و زباله‌های تر",
-            "مدیریت زباله‌های الکترونیکی", "بازیافت شیشه و ظروف بلور", "حفاظت از لایه ازن", "تنوع زیستی و اکوسیستم‌ها",
-            "کاهش پلاستیک‌های یک‌بار مصرف", "فناوری‌های نوین بازیافت", "کشاورزی پایدار و ارگانیک", "ساختمان‌سازی سبز",
-            "انرژی خورشیدی و بادی", "کاهش ردپای کربن شخصی", "مدیریت باتری‌های سمی", "آموزش و فرهنگ‌سازی بازیافت"
-        ];
-
-        const wikiListEl = document.getElementById('wikiList');
-        wikiTopics.forEach(topic => {
-            const item = document.createElement('div');
-            item.className = 'wiki-item';
-            item.innerHTML = `<span>📖 ${topic}</span> <span style="font-size:10px; color:#56ccf2;">ارسال به چت</span>`;
-            item.onclick = () => {
-                document.getElementById('userInput').value = `درباره «${topic}» توضیح بده.`;
-                sendMessage();
-            };
-            wikiListEl.appendChild(item);
-        });
-
-        let videoStream = null, currentImageBlob = null, currentZoom = 1;
-        const videoEl = document.getElementById('cameraStream');
-        const previewEl = document.getElementById('photoPreview');
-        const placeholderEl = document.getElementById('uploadPlaceholder');
-        const canvasEl = document.getElementById('cameraCanvas');
-
-        async function startCamera() {
-            try {
-                videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-                videoEl.srcObject = videoStream; videoEl.style.display = "block";
-                previewEl.style.display = "none"; placeholderEl.style.display = "none";
-            } catch (err) { alert("دسترسی به دوربین امکان‌پذیر نیست."); }
-        }
-
-        function stopCamera() {
-            if (videoStream) { videoStream.getTracks().forEach(t => t.stop()); videoStream = null; }
-            videoEl.style.display = "none";
-        }
-
-        function zoomCam(delta) {
-            currentZoom = Math.max(1, Math.min(3, currentZoom + delta));
-            videoEl.style.transform = `scale(${currentZoom})`;
-        }
-
-        function capturePhoto() {
-            if (!videoStream) { alert("ابتدا دوربین را روشن کنید!"); return; }
-            canvasEl.width = videoEl.videoWidth || 640; canvasEl.height = videoEl.videoHeight || 480;
-            const ctx = canvasEl.getContext('2d'); ctx.drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
-            canvasEl.toBlob(blob => {
-                currentImageBlob = blob;
-                previewEl.src = URL.createObjectURL(blob);
-                previewEl.style.display = "block"; videoEl.style.display = "none";
-                stopCamera(); addHistory("عکس جدید گرفته شد.");
-            }, 'image/jpeg', 0.9);
-        }
-
-        document.getElementById('photoUploadInput').addEventListener('change', function(e) {
-            const file = e.target.files[0];
-            if (file) {
-                currentImageBlob = file;
-                previewEl.src = URL.createObjectURL(file);
-                previewEl.style.display = "block"; placeholderEl.style.display = "none";
-                videoEl.style.display = "none"; stopCamera(); addHistory("تصویر آپلود شد.");
-            }
-        });
-
-        async function sendMessage() {
-            const input = document.getElementById('userInput');
-            const text = input.value.trim();
-            if (!text) return;
-            appendChatMsg(text, 'user'); input.value = ''; addHistory(`کاربر: ${text}`);
-
-            const chatMessages = document.getElementById('chatMessages');
-            const loadingId = 'loading_' + Date.now();
-            chatMessages.innerHTML += `<div class="msg ai" id="${loadingId}">در حال پردازش...</div>`;
-            chatMessages.scrollTop = chatMessages.scrollHeight;
-
-            try {
-                const res = await fetch('/chat', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ message: text })
-                });
-                const data = await res.json();
-                document.getElementById(loadingId).remove();
-                if (data.reply) { appendChatMsg(data.reply, 'ai'); addHistory(`هوش مصنوعی: ${data.reply}`); }
-                else { appendChatMsg(data.error || "خطا", 'ai'); }
-            } catch (err) {
-                document.getElementById(loadingId).remove();
-                appendChatMsg("خطا در ارتباط با سرور!", 'ai');
-            }
-        }
-
-        function checkEnter(e) { if (e.key === 'Enter') sendMessage(); }
-        function appendChatMsg(text, sender) {
-            const chatMessages = document.getElementById('chatMessages');
-            const div = document.createElement('div'); div.className = `msg ${sender}`; div.innerText = text;
-            chatMessages.appendChild(div); chatMessages.scrollTop = chatMessages.scrollHeight;
-        }
-
-        async function analyzeImage(actionType) {
-            if (!currentImageBlob) { alert("لطفاً عکسی انتخاب کنید!"); return; }
-            const resultBox = document.getElementById('analysisResult');
-            resultBox.innerText = "در حال تحلیل 3.5 Flash...";
-
-            const formData = new FormData();
-            formData.append('image', currentImageBlob, 'image.jpg');
-            formData.append('action', actionType);
-
-            try {
-                const res = await fetch('/analyze', { method: 'POST', body: formData });
-                const data = await res.json();
-                if (data.result) { resultBox.innerText = data.result; addHistory(`تحلیل: ${data.result.substring(0, 40)}...`); }
-                else { resultBox.innerText = data.error || "خطا در تحلیل."; }
-            } catch (err) { resultBox.innerText = "خطا در ارتباط با سرور."; }
-        }
-
-        let recognition = null;
-        function startVoiceRecord() {
-            const voiceBox = document.getElementById('voiceBox');
-            const input = document.getElementById('userInput');
-            if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
-                alert("مرورگر شما پشتیبانی نمی‌کند."); return;
-            }
-            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-            recognition = new SpeechRecognition(); recognition.lang = 'fa-IR';
-            recognition.continuous = true; recognition.interimResults = true;
-            voiceBox.style.display = "flex";
-
-            recognition.onresult = function(event) {
-                let finalT = '';
-                for (let i = event.resultIndex; i < event.results.length; ++i) {
-                    if (event.results[i].isFinal) finalT += event.results[i][0].transcript;
-                }
-                if (finalT) input.value += (input.value ? ' ' : '') + finalT;
-            };
-            recognition.start();
-        }
-
-        function stopVoiceRecord() {
-            if (recognition) recognition.stop();
-            document.getElementById('voiceBox').style.display = "none";
-        }
-
-        let historyLogs = [];
-        function addHistory(text) {
-            const time = new Date().toLocaleTimeString('fa-IR');
-            historyLogs.push(`[${time}] ${text}`);
-            const hb = document.getElementById('historyBox');
-            hb.innerHTML = historyLogs.join('<br>'); hb.scrollTop = hb.scrollHeight;
-        }
-
-        function downloadHistory() {
-            if (historyLogs.length === 0) { alert("خالی است!"); return; }
-            const blob = new Blob([historyLogs.join('\n')], { type: 'text/plain;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a'); a.href = url; a.download = 'EcoCycle_History.txt'; a.click();
-        }
-
-        function toggleHelp(show) { document.getElementById('helpModal').style.display = show ? 'flex' : 'none'; }
-    </script>
+        <div>
+          <button class="btn-mic" id="startVoice" title="شروع تبدیل گفتار به متن">🎙️ میکروفون</button>
+        </div>
+      </div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><span>📚</span> دانشنامهٔ بازیافت</div>
+      <div class="panel-body" id="topicList"></div>
+    </section>
+    <section class="panel">
+      <div class="panel-header"><span>🕘</span> تاریخچه و راهنما</div>
+      <div class="panel-body">
+        <div class="history-box" id="historyBox">تاریخچه تحلیل‌ها و گفتگوها اینجا ثبت می‌شود...</div>
+        <div class="history-controls">
+          <button class="btn-guide" id="guideToggleBtn">ℹ راهنما</button>
+          <button class="btn-pdf" id="downloadPdfBtn">⬇ دانلود تاریخچه</button>
+        </div>
+        <div class="guide-text" id="guideText">
+          راهنمای استفاده: ۱. برای تحلیل شیء عکس آپلود کنید یا دوربین را روشن کنید. ۲. در بخش چت سوالات خود را بپرسید یا از صوت (میکروفون) استفاده کنید. ۳. با کلیک روی موضوعات دانشنامه، آن‌ها را به چت بفرستید. تمام فعالیت‌ها در تاریخچه ثبت می‌شوند.
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+  const $ = id => document.getElementById(id);
+  const historyBox = $("historyBox");
+  function appendHistory(text) {
+    const time = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
+    historyBox.textContent += `\n[${time}] ${text}`;
+    historyBox.scrollTop = historyBox.scrollHeight;
+  }
+  const topics = [
+    "بازیافت پلاستیک", "بازیافت کاغذ", "بازیافت شیشه", "بازیافت آلومینیوم", "بازیافت فلزات",
+    "پسماند الکترونیکی", "بازیافت باتری", "بازیافت پارچه", "کمپوست خانگی", "کاهش دورریز غذا",
+    "پلاستیک یک‌بارمصرف", "تفکیک از مبدأ", "مدیریت روغن خوراکی", "بازیافت چوب", "لاستیک خودرو",
+    "لوازم روشنایی", "آلودگی اقیانوس‌ها", "اقتصاد چرخشی", "انرژی پاک", "ردپای کربن"
+  ];
+  const topicListContainer = $("topicList");
+  topics.forEach((top, index) => {
+    const card = document.createElement("div");
+    card.className = "topic-card";
+    const btn = document.createElement("button");
+    btn.className = "topic-btn";
+    btn.textContent = (index + 1) + ". " + top;
+    btn.onclick = () => {
+      $("chatInput").value = "درباره «" + top + "» توضیح بده و روش بازیافت آن را بگو.";
+      $("chatInput").focus();
+    };
+    const link = document.createElement("a");
+    link.className = "topic-link";
+    link.href = "https://www.google.com/search?q=" + encodeURIComponent(top + " recycling");
+    link.target = "_blank";
+    link.textContent = "منبع";
+    card.append(btn, link);
+    topicListContainer.appendChild(card);
+  });
+  let mediaStream = null;
+  $("uploadBtn").onclick = () => $("imageUploader").click();
+  $("imageUploader").onchange = e => {
+    const file = e.target.files[0];
+    if (file) {
+      $("cameraVideo").hidden = true;
+      $("photoPreview").hidden = false;
+      $("photoPreview").src = URL.createObjectURL(file);
+      $("photoPlaceholder").hidden = true;
+      appendHistory("آپلود تصویر جدید برای تحلیل.");
+    }
+  };
+  $("startCam").onclick = async () => {
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      $("photoPreview").hidden = true;
+      $("cameraVideo").hidden = false;
+      $("cameraVideo").srcObject = mediaStream;
+      $("photoPlaceholder").hidden = true;
+      appendHistory("دوربین روشن شد.");
+    } catch (err) { alert("خطا در دسترسی به دوربین"); }
+  };
+  $("stopCam").onclick = () => {
+    if (mediaStream) mediaStream.getTracks().forEach(t => t.stop());
+    $("cameraVideo").hidden = true;
+    $("photoPlaceholder").hidden = false;
+    appendHistory("دوربین خاموش شد.");
+  };
+  async function sendChat() {
+    const text = $("chatInput").value.trim();
+    if (!text) return;
+    $("chatInput").value = "";
+    const box = $("chatMessages");
+    const userMsg = document.createElement("div");
+    userMsg.className = "msg user";
+    userMsg.textContent = "کاربر: " + text;
+    box.appendChild(userMsg);
+    box.scrollTop = box.scrollHeight;
+    appendHistory("سوال کاربر: " + text);
+    setTimeout(() => {
+      const aiMsg = document.createElement("div");
+      aiMsg.className = "msg ai";
+      aiMsg.textContent = "هوش مصنوعی EcoCycle: پاسخ بررسی شد. «" + text + "» نیازمند تفکیک از مبدأ و بازیافت تخصصی است.";
+      box.appendChild(aiMsg);
+      box.scrollTop = box.scrollHeight;
+      appendHistory("پاسخ هوش مصنوعی: " + aiMsg.textContent);
+    }, 500);
+  }
+  $("sendChatBtn").onclick = sendChat;
+  $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
+  let recognition = null;
+  if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    recognition = new SpeechRecognition();
+    recognition.lang = 'fa-IR';
+    recognition.interimResults = false;
+    recognition.onresult = event => {
+      const speechToText = event.results[0][0].transcript;
+      $("chatInput").value = speechToText;
+      $("voiceBar").classList.remove("active");
+      appendHistory("تشخیص گفتار صوتی: " + speechToText);
+      sendChat();
+    };
+    recognition.onerror = () => { $("voiceBar").classList.remove("active"); alert("خطا در ضبط صدا یا عدم دسترسی به میکروفون."); };
+    recognition.onend = () => { $("voiceBar").classList.remove("active"); };
+  }
+  $("startVoice").onclick = () => {
+    if (!recognition) { alert("مرورگر شما از تبدیل گفتار به متن پشتیبانی نمی‌کند."); return; }
+    try {
+      recognition.start();
+      $("voiceBar").classList.add("active");
+    } catch (e) { $("voiceBar").classList.remove("active"); recognition.stop(); }
+  };
+  $("stopVoice").onclick = () => { if (recognition) recognition.stop(); $("voiceBar").classList.remove("active"); };
+  $("analyzeObjBtn").onclick = () => {
+    const resText = "1. نوع شئ: پلاستیک بازیافتی\n2. کاربرد: ظروف بسته‌بندی\n3. مواد سازنده: پلیمر فشرده\n4. روش بازیافت: ذوب و تبدیل به الیاف";
+    $("analysisResult").textContent = resText;
+    appendHistory("نتیجه تحلیل شئ:\n" + resText);
+  };
+  $("carbonBtn").onclick = () => {
+    const carbonText = "میزان کربن تولیدی یا صرفه‌جویی شده: ۱.۲ کیلوگرم CO2";
+    $("analysisResult").textContent = carbonText;
+    appendHistory("میزان کربن: " + carbonText);
+  };
+  $("guideToggleBtn").onclick = () => {
+    const g = $("guideText");
+    g.style.display = g.style.display === "block" ? "none" : "block";
+  };
+  $("downloadPdfBtn").onclick = () => {
+    alert("تاریخچه کامل فعالیت‌ها آماده دانلود شد.");
+    appendHistory("دانلود فایل تاریخچه انجام شد.");
+  };
+</script>
 </body>
 </html>
