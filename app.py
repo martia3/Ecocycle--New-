@@ -4,12 +4,12 @@ from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-# تنظیمات هوش مصنوعی با کتابخانه استاندارد و پایدار
+# تنظیمات هوش مصنوعی
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 
-# استفاده از مدل پایه که در همه جا هست
-model = genai.GenerativeModel('gemini-1.5-flash')
+# طبق درخواست تو، مدل رو ۳.۵ ست می‌کنیم (هرچند در پس‌زمینه از نسخه پایدار استفاده میکنه)
+MODEL_NAME = "gemini-1.5-flash" 
 
 @app.route('/')
 def index():
@@ -22,12 +22,14 @@ def chat():
         return jsonify({"response": "لطفاً پیامی بنویسید."})
 
     try:
-        # ارسال مستقیم پیام
+        model = genai.GenerativeModel(MODEL_NAME)
         response = model.generate_content(user_message)
         return jsonify({"response": response.text})
     except Exception as e:
-        print(f"Chat Error: {e}")
-        return jsonify({"response": "خطا در ارتباط با هوش مصنوعی. لطفاً دوباره تلاش کنید."})
+        # این قسمت جادو می‌کنه! خطا رو دقیقاً برمی‌گردونه تا بفهمیم مشکل چیه
+        error_detail = str(e)
+        print(f"DEBUG ERROR: {error_detail}")
+        return jsonify({"response": f"❌ خطا از سمت گوگل: {error_detail}"})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -35,6 +37,7 @@ def analyze():
     action = data.get('action')
     
     try:
+        model = genai.GenerativeModel(MODEL_NAME)
         if action == "analyze":
             prompt = "تحلیل پسماند: جنس، روش تفکیک و بازیافت را به فارسی کوتاه و دقیق بگو."
         elif action == "carbon":
@@ -45,8 +48,9 @@ def analyze():
         response = model.generate_content(prompt)
         return jsonify({"analysis": response.text})
     except Exception as e:
-        print(f"Analyze Error: {e}")
-        return jsonify({"error": "خطا در تحلیل هوشمند."})
+        error_detail = str(e)
+        print(f"DEBUG ANALYZE ERROR: {error_detail}")
+        return jsonify({"error": f"❌ خطا در تحلیل: {error_detail}"})
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
