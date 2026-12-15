@@ -1,15 +1,15 @@
 import os
+import google.generativeai as genai
 from flask import Flask, render_template, request, jsonify
-from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات هوش مصنوعی - استفاده از مدل استاندارد و پایدار
+# تنظیمات هوش مصنوعی با کتابخانه استاندارد و پایدار
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-client = genai.Client(api_key=GEMINI_API_KEY)
+genai.configure(api_key=GEMINI_API_KEY)
 
-# این مدل (gemini-pro) در اکثر ورژن‌های API بدون مشکل کار می‌کند
-MODEL_ID = "gemini-pro" 
+# استفاده از مدل پایه که در همه جا هست
+model = genai.GenerativeModel('gemini-1.5-flash')
 
 @app.route('/')
 def index():
@@ -22,15 +22,12 @@ def chat():
         return jsonify({"response": "لطفاً پیامی بنویسید."})
 
     try:
-        response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=user_message
-        )
+        # ارسال مستقیم پیام
+        response = model.generate_content(user_message)
         return jsonify({"response": response.text})
     except Exception as e:
         print(f"Chat Error: {e}")
-        # اگر باز هم خطای مدل داد، یک پاسخ پیش‌فرض برگردان تا سایت کرش نکنه
-        return jsonify({"response": "متاسفانه در حال حاضر دسترسی به هوش مصنوعی قطع است. لطفاً کمی بعد تلاش کنید."})
+        return jsonify({"response": "خطا در ارتباط با هوش مصنوعی. لطفاً دوباره تلاش کنید."})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -39,16 +36,13 @@ def analyze():
     
     try:
         if action == "analyze":
-            prompt = "تحلیل پسماند: جنس، روش تفکیک و بازیافت را به فارسی کوتاه بگو."
+            prompt = "تحلیل پسماند: جنس، روش تفکیک و بازیافت را به فارسی کوتاه و دقیق بگو."
         elif action == "carbon":
-            prompt = "میزان ردپای کربن این پسماند را به فارسی کوتاه بگو."
+            prompt = "میزان ردپای کربن این پسماند را به فارسی کوتاه و با واحد بگو."
         else:
-            prompt = "درباره بازیافت توضیح بده."
+            prompt = "درباره بازیافت این توضیح بده."
 
-        response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=prompt
-        )
+        response = model.generate_content(prompt)
         return jsonify({"analysis": response.text})
     except Exception as e:
         print(f"Analyze Error: {e}")
@@ -56,4 +50,3 @@ def analyze():
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
-
