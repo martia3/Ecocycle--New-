@@ -11,12 +11,12 @@ app = Flask(__name__)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 
 if not GEMINI_API_KEY:
-    print("⚠️ WARNING: GEMINI_API_KEY is not set!")
+    print("⚠️ WARNING: GEMINI_API_KEY is not set! AI features will not work.")
 
 # راه اندازی کلاینت Gemini
 client = genai.Client(api_key=GEMINI_API_KEY)
-# اصلاح شد: استفاده از مدل 3.5 به جای 1.5
-MODEL_ID = "gemini-3.5-flash" 
+# استفاده از مدل 3.5 طبق درخواست تو
+MODEL_ID = "gemini-3.5-flash"
 
 # --- مسیرهای API ---
 
@@ -25,10 +25,14 @@ def chat():
     """مدیریت چت متنی با EcoCycle"""
     try:
         data = request.get_json()
-        if not not in data or "message" not in data:
+        
+        # بررسی صحیح وجود پیام
+        if not data or "message" not in data:
             return jsonify({"error": "پیام ارسال نشده است."}), 400
 
         user_message = data["message"]
+        if not isinstance(user_message, str) or not user_message.strip():
+            return jsonify({"error": "پیام معتبر نیست."}), 400
 
         # درخواست به Gemini 3.5
         response = client.models.generate_content(
@@ -57,7 +61,7 @@ def analyze():
         img_bytes = file.read()
         img = Image.open(io.BytesIO(img_bytes))
 
-        # پرامپت بر اساس نوع اکشن
+        # تنظیم پرامپت بر اساس نوع اکشن
         if action == "carbon":
             prompt = "Analyze this image for carbon footprint or environmental impact. Be concise in Persian."
         else:
