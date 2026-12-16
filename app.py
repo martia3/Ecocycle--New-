@@ -2,13 +2,13 @@ import os
 from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
-import io
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
+
 MODEL_NAME = 'gemini-3.5-flash'
 
 @app.route('/')
@@ -17,34 +17,42 @@ def index():
 
 @app.route('/chat', methods=['POST'])
 def chat():
+    if not client:
+        return jsonify({'response': 'خطا: کلید API در سرور تنظیم نشده است.'})
+    
     try:
-        if not client: return jsonify({'response': 'API Key missing.'})
         data = request.get_json() or {}
         user_message = data.get('message', '')
+
+        prompt = f"Be concise and fast. Respond in Persian: {user_message}"
         
-        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
-        response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+        )
+        
         reply_text = response.text if response.text else "پاسخی دریافت نشد."
         return jsonify({'response': reply_text, 'reply': reply_text})
+        
     except Exception as e:
         err_str = str(e)
         if "429" in err_str:
-            return jsonify({'error': '429', 'response': 'Quota exceeded.'})
-        return jsonify({'response': 'خطا در ارتباط.'})
+            return jsonify({'response': 'سهمیه امروز تمام شده. فردا تست کن.'})
+        return jsonify({'response': 'خطای ارتباطی. دوباره امتحان کن.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
+    if not client:
+        return jsonify({'analysis': 'کلید API تنظیم نشده است.'})
+    
     try:
-        if not client: return jsonify({'analysis': 'API Key missing.'})
-        
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
-        
-        prompt = (
-            "1- این شئ چیست؟ 2- از چه موادی ساخته شده؟ 3- چگونه بازیافت می‌شود؟ 4- چقدر در طبیعت می‌ماند؟" 
-            if action == "analyze" else 
-            "فقط میزان ردپای کربن این شئ را بنویس."
-        )
+
+        if action == "carbon":
+            prompt = "فقط مقدار کربن را بنویس (خیلی کوتاه)."
+        else:
+            prompt = "۴ سوال اصلی (چیست، از چیست، بازیافت، تخریب) را خیلی خلاصه جواب بده."
 
         if file:
             img = Image.open(file.stream)
@@ -52,12 +60,14 @@ def analyze():
         else:
             response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
 
-        return jsonify({'analysis': response.text, 'result': response.text})
+        result_text = response.text if response.text else "تحلیل انجام شد."
+        return jsonify({'analysis': result_text, 'result': result_text})
+
     except Exception as e:
         err_str = str(e)
         if "429" in err_str:
-            return jsonify({'error': '429', 'analysis': 'Quota exceeded.'})
-        return jsonify({'analysis': f'Error: {err_str}'})
+            return jsonify({'analysis': 'سهمیه رایگان امروز تمام شده است.'})
+        return jsonify({'analysis': f'خطا در پردازش: {err_str}'})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
