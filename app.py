@@ -9,7 +9,7 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# مدل فوق‌سریع
+# استفاده از مدل Flash برای سرعت حداکثری در چت و تحلیل
 MODEL_NAME = 'gemini-3.5-flash'
 
 @app.route('/')
@@ -22,13 +22,19 @@ def chat():
         return jsonify({'response': 'خطا: کلید API تنظیم نشده است.'})
     
     try:
-        data = request.get_json() or {}
+        # اضافه کردن قابلیت خواندن از هر فرمتی (JSON یا Form Data) برای جلوگیری از خطا
+        if request.is_json:
+            data = request.get_json()
+        else:
+            data = request.form
+
         user_message = data.get('message', '').strip()
+        
         if not user_message:
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        # پاسخ سریع و کوتاه برای چت
-        prompt = f"به عنوان دستیار محیط زیست EcoCycle، کوتاه، دوستانه و سریع به فارسی پاسخ بده: {user_message}"
+        # پرامپت بسیار سبک برای سرعت فوق‌العاده
+        prompt = f"پاسخ بسیار کوتاه، سریع و صمیمی به فارسی: {user_message}"
         
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -40,9 +46,10 @@ def chat():
         
     except Exception as e:
         err_str = str(e)
+        print(f"Chat Error: {err_str}") # چاپ خطا در کنسول برای عیب‌یابی
         if "429" in err_str:
-            return jsonify({'response': 'سهمیه روزانه تمام شده است.'})
-        return jsonify({'response': 'خطا در پاسخ‌دهی. دوباره تلاش کنید.'})
+            return jsonify({'response': 'سهمیه تمام شده. کمی صبر کن.'})
+        return jsonify({'response': 'خطای ارتباطی. دوباره بفرست.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -53,16 +60,16 @@ def analyze():
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
 
-        # پرامپت‌های کاملاً محدود، کوتاه و صریح برای سرعت حداکثری
+        # همان پرامپت‌های فوق‌سریع قبلی
         if action == "carbon":
             prompt = "فقط در ۳ خط: میزان ردپای کربن، شدت آلایندگی و راهکار کاهش آن برای این شئ."
         else:
             prompt = (
-                "به صورت کاملاً خلاصه و تیتروار به این ۴ سوال پاسخ بده:\n"
+                "خیلی کوتاه و تیتروار: \n"
                 "1. چیست؟\n"
                 "2. جنس؟\n"
                 "3. بازیافت؟\n"
-                "4. تجزیه در طبیعت؟"
+                "4. تجزیه؟"
             )
 
         if file:
@@ -77,10 +84,8 @@ def analyze():
     except Exception as e:
         err_str = str(e)
         if "429" in err_str:
-            return jsonify({'analysis': 'سهمیه رایگان امروز تمام شده است.'})
-        if "503" in err_str:
-            return jsonify({'analysis': 'سرور گوگل موقتاً شلوغ است. لطفاً یک لحظه دیگر تلاش کنید.'})
-        return jsonify({'analysis': f'خطا در پردازش: {err_str}'})
+            return jsonify({'analysis': 'سهمیه تمام شده.'})
+        return jsonify({'analysis': 'خطا در تحلیل.'})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
