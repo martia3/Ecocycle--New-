@@ -19,35 +19,22 @@ def index():
 @app.route('/chat', methods=['POST'])
 def chat():
     if not client:
-        return jsonify({'response': 'خطا: کلید API هاگینگ فیس در متغیرهای رندر تنظیم نشده است.'})
+        return jsonify({'response': 'خطا: کلید API تنظیم نشده است.'})
     
     try:
-        if request.is_json:
-            data = request.get_json()
-        else:
-            data = request.form
-
+        data = request.get_json() if request.is_json else request.form
         user_message = data.get('message', '').strip()
-        if not user_message:
-            return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        # ساختار پیام برای مدل Llama 3
-        messages = [
-            {"role": "system", "content": "تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به زبان فارسی روان، صمیمی و با جزئیات کافی پاسخ بده."},
-            {"role": "user", "content": user_message}
-        ]
-        
-        response = client.chat_completion(
-            messages=messages,
-            max_tokens=500,
-            temperature=0.7,
+        # اینجا مستقیماً مدل رو صدا می‌زنیم تا ارور ندیم
+        response = client.text_generation(
+            user_message,
+            model="gpt2", # یا هر مدلی که دوست داری
+            max_new_tokens=200
         )
         
-        reply_text = response.choices[0].message.content if response.choices else "پاسخی دریافت نشد."
-        return jsonify({'response': reply_text, 'reply': reply_text})
-        
+        return jsonify({'response': response, 'reply': response})
     except Exception as e:
-        return jsonify({'response': f'خطا در ارتباط با هاگینگ فیس: {str(e)}'})
+        return jsonify({'response': f'خطا: {str(e)}'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
