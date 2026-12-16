@@ -1,15 +1,20 @@
 import os
-import google.generativeai as genai
+from google import genai
 from flask import Flask, render_template, request, jsonify
+from PIL import Image
 
 app = Flask(__name__)
 
-# تنظیمات کلید و اتصال به گوگل
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-genai.configure(api_key=GEMINI_API_KEY)
+# راه‌اندازی کلاینت جدید گوگل
+API_KEY = os.getenv("GEMINI_API_KEY")
+client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# استفاده دقیق از مدل 3.5 که درخواست کردی
-MODEL_NAME = "gemini-3.5-flash"
+# استفاده از دقیقاً همان مدلی که گوگل در لاگ پیشنهاد داده
+MODEL_NAME = 'gemini-3.5-flash-lite'
+
+UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 @app.route('/')
 def index():
@@ -17,37 +22,64 @@ def index():
 
 @app.route('/chat', methods=['POST'])
 def chat():
-    user_message = request.json.get('message')
-    if not user_message:
-        return jsonify({"response": "لطفاً پیامی بنویسید."})
-
     try:
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content(user_message)
-        return jsonify({"response": response.text})
+        data = request.get_json() or {}
+        user_message = data.get('message', '').strip()
+        
+        if not user_message:
+            return jsonify({'error': 'پیام خالی است.'}), 400
+            
+        if not client:
+            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
+
+        # استفاده از مدل 3.5 که گوگل پیشنهاد داده
+        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+        )
+        
+        if response and response.text:
+            return jsonify({'reply': response.text})
+        else:
+            return jsonify({'reply': "پاسخی دریافت نشد."})
+            
     except Exception as e:
-        print(f"Chat Error: {e}")
-        return jsonify({"response": f"خطا در ارتباط با هوش مصنوعی: {str(e)}"})
+        print(f"CHAT ERROR: {str(e)}")
+        return jsonify({'error': f"خطا در ارتباط با هوش مصنوعی: {str(e)}"}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
-    data = request.get_json() or {}
-    action = data.get('action')
-    
+    filepath = None
     try:
-        model = genai.GenerativeModel(MODEL_NAME)
-        if action == "analyze":
-            prompt = "تحلیل پسماند: جنس، روش تفکیک و بازیافت را به فارسی روان و دقیق شرح بده."
-        elif action == "carbon":
-            prompt = "میزان ردپای کربن این پسماند را با واحد مربوطه به زبان فارسی اعلام کن."
-        else:
-            prompt = "درباره بازیافت این شیء توضیح بده."
+        if 'image' not in request.files:
+            return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
+        
+        file = request.files['image']
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
+        file.save(filepath)
 
-        response = model.generate_content(prompt)
-        return jsonify({"analysis": response.text})
+        if not client:
+            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
+
+        img = Image.open(filepath)
+        prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
+        
+        # ارسال تصویر با مدل 3.5
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[prompt, img]
+        )
+        
+        return jsonify({'result': response.text})
+
     except Exception as e:
-        print(f"Analyze Error: {e}")
-        return jsonify({"error": f"خطا در تحلیل: {str(e)}"})
+        print(f"ANALYZE ERROR: {str(e)}")
+        return jsonify({'error': f"خطا در تحلیل تصویر: {str(e)}"}), 500
+        
+    finally:
+        if filepath and os.path.exists(filepath):
+            os.remove(filepath)
 
 if __name__ == '__main__':
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    app.run(host='0.0.0.0', port=5000)
