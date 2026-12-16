@@ -9,7 +9,7 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# مدل فوق‌العاده سریع و دقیق
+# مدل فوق‌سریع
 MODEL_NAME = 'gemini-3.5-flash'
 
 @app.route('/')
@@ -19,14 +19,16 @@ def index():
 @app.route('/chat', methods=['POST'])
 def chat():
     if not client:
-        return jsonify({'response': 'خطا: کلید API در سرور تنظیم نشده است.'})
+        return jsonify({'response': 'خطا: کلید API تنظیم نشده است.'})
     
     try:
         data = request.get_json() or {}
-        user_message = data.get('message', '')
+        user_message = data.get('message', '').strip()
+        if not user_message:
+            return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        # پاسخ سریع، روان، فارسی و استاندارد (نه خیلی کوتاه، نه معطلی زیاد)
-        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به زبان فارسی روان، دقیق و صمیمی پاسخ بده: {user_message}"
+        # پاسخ سریع و کوتاه برای چت
+        prompt = f"به عنوان دستیار محیط زیست EcoCycle، کوتاه، دوستانه و سریع به فارسی پاسخ بده: {user_message}"
         
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -39,10 +41,8 @@ def chat():
     except Exception as e:
         err_str = str(e)
         if "429" in err_str:
-            return jsonify({'response': 'سهمیه امروز تمام شده است.'})
-        if "503" in err_str:
-            return jsonify({'response': 'سرور گوگل مودبانه شلوغ است، لطفاً یک لحظه دیگر دوباره تلاش کنید.'})
-        return jsonify({'response': 'خطای ارتباطی. دوباره امتحان کن.'})
+            return jsonify({'response': 'سهمیه روزانه تمام شده است.'})
+        return jsonify({'response': 'خطا در پاسخ‌دهی. دوباره تلاش کنید.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -53,16 +53,16 @@ def analyze():
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
 
-        # پرامپت استاندارد، کامل و سریع برای تحلیل اشیاء و کربن
+        # پرامپت‌های کاملاً محدود، کوتاه و صریح برای سرعت حداکثری
         if action == "carbon":
-            prompt = "میزان تقریبی ردپای کربن یا اثرات محیط‌زیستی این شئ را به صورت کوتاه اما علمی و کاربردی به فارسی بنویس."
+            prompt = "فقط در ۳ خط: میزان ردپای کربن، شدت آلایندگی و راهکار کاهش آن برای این شئ."
         else:
             prompt = (
-                "با توجه به تصویر، این ۴ سوال را به صورت ساختاریافته و واضح به فارسی پاسخ بده: "
-                "1- این شئ چیست و کاربرد آن چیست؟ "
-                "2- از چه موادی ساخته شده است؟ "
-                "3- روش صحیح بازیافت یا دفع آن چیست؟ "
-                "4- چقدر طول می‌کشد تا در طبیعت تجزیه شود؟"
+                "به صورت کاملاً خلاصه و تیتروار به این ۴ سوال پاسخ بده:\n"
+                "1. چیست؟\n"
+                "2. جنس؟\n"
+                "3. بازیافت؟\n"
+                "4. تجزیه در طبیعت؟"
             )
 
         if file:
@@ -71,7 +71,7 @@ def analyze():
         else:
             response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
 
-        result_text = response.text if response.text else "تحلیل با موفقیت انجام شد."
+        result_text = response.text if response.text else "تحلیل انجام شد."
         return jsonify({'analysis': result_text, 'result': result_text})
 
     except Exception as e:
@@ -79,7 +79,7 @@ def analyze():
         if "429" in err_str:
             return jsonify({'analysis': 'سهمیه رایگان امروز تمام شده است.'})
         if "503" in err_str:
-            return jsonify({'analysis': 'سرور گوگل موقتاً شلوغ است (خطای 503). لطفاً چند ثانیه دیگر دوباره دکمه را بزنید.'})
+            return jsonify({'analysis': 'سرور گوگل موقتاً شلوغ است. لطفاً یک لحظه دیگر تلاش کنید.'})
         return jsonify({'analysis': f'خطا در پردازش: {err_str}'})
 
 if __name__ == '__main__':
