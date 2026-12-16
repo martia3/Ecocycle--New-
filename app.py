@@ -3,13 +3,13 @@ from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
 
-app = Flask(__app.name if hasattr(app, '__name__') else 'app') # Fix potential naming issue
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
+# مدل فوق‌سریع
 MODEL_NAME = 'gemini-3.5-flash'
 
 @app.route('/')
@@ -31,7 +31,7 @@ def chat():
         if not user_message:
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        # پرامپت جدید: پاسخ کامل، صمیمی و آموزنده (نه خیلی کوتاه)
+        # پرامپت جدید: پاسخ کامل، صمیمی و آموزنده
         prompt = (
             "تو دستیار هوشمند محیط‌زیست EcoCycle هستی. "
             "به زبان فارسی روان، صمیمی و با جزئیات کافی اما بدون زیاده‌گویی پاسخ بده. "
@@ -51,7 +51,7 @@ def chat():
         err_str = str(e)
         if "429" in err_str:
             return jsonify({'response': 'به دلیل درخواست‌های زیاد، گوگل موقتاً اجازه پاسخ‌دهی نمی‌دهد. لطفاً ۱ دقیقه صبر کنید.'})
-        return jsonify({'response': 'خطایی رخ داد. دوباره امتحان کنید.'})
+        return jsonify({'response': 'خطایی رخ داد. دوباره تلاش کنید.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -62,7 +62,6 @@ def analyze():
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
 
-        # پرامپت‌های جدید: جامع و کامل (نه فقط یک خط)
         if action == "carbon":
             prompt = (
                 "تحلیل کامل اثرات محیط‌زیستی این شئ را ارائه بده: "
