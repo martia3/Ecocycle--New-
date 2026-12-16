@@ -2,17 +2,16 @@ import os
 from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
+import io
 
 app = Flask(__name__)
 
+# تنظیمات محدودیت حجم فایل (۳۰ مگابایت)
+app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
+
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
-
 MODEL_NAME = 'gemini-3.5-flash'
-
-UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
-app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 
 @app.route('/')
 def index():
@@ -23,51 +22,56 @@ def chat():
     try:
         data = request.get_json() or {}
         user_message = data.get('message', '').strip()
-        
         if not user_message or not client:
-            return jsonify({'response': 'خطا در اتصال یا پیام خالی است.'})
-
-        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
-        response = client.models.generate_content(
-            model=MODEL_NAME,
-            contents=prompt,
-        )
+            return jsonify({'response': 'خطا در ارتباط.'})
+        
+        prompt = f"تو دستیار EcoCycle هستی. به فارسی صمیمی پاسخ بده: {user_message}"
+        response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
         return jsonify({'response': response.text if response.text else "پاسخی دریافت نشد."})
     except Exception as e:
-        print(f"CHAT ERROR: {str(e)}")
-        return jsonify({'response': f"خطا در ارتباط با سرور و هوش مصنوعی."})
+        return jsonify({'response': "خطا در ارتباط با هوش مصنوعی."})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
-    filepath = None
     try:
-        # بررسی اینکه آیا عکسی آپلود شده یا از دوربین اومده
-        # اگر عکس نبود، از یک عکس پیش‌فرض یا متن استفاده می‌کنیم یا ارور می‌دیم
-        data = request.get_json() or {}
-        action = data.get('action', 'analyze')
-
         if not client:
-            return jsonify({'analysis': 'کلید API تنظیم نشده است.'})
+            return jsonify({'analysis': 'خطا در تنظیمات سرور.'})
 
-        # پرامپت‌ها بر اساس درخواست دکمه (تحلیل یا کربن)
+        # دریافت اکشن (analyze یا carbon)
+        action = request.form.get('action', 'analyze')
+        
+        # دریافت فایل از FormData
+        file = request.files.get('image')
+        
+        if not file:
+            return jsonify({'analysis': 'لطفاً ابتدا یک عکس انتخاب یا ثبت کنید.'})
+
+        # باز کردن تصویر با PIL
+        img = Image.open(file.stream)
+
         if action == "carbon":
-            prompt = "میزان ردپای کربن این پسماند یا شیء را با واحد مربوطه به زبان فارسی و با دقت بالا اعلام کن."
+            prompt = "فقط میزان ردپای کربن این شیء را به صورت بسیار کوتاه و دقیق بنویس."
         else:
-            prompt = "این شئ را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
+            prompt = (
+                "با توجه به تصویر، خیلی سریع و دقیق این ۴ سوال را با فرمت شماره‌گذاری شده جواب بده: "
+                "1- این شئ چیست؟ و کاربرد آن چیست؟ "
+                "2- از چه موادی ساخته می‌شود؟ "
+                "3- چگونه بازیافت می‌شود؟ "
+                "4- چند سال طول می‌کشد تا در طبیعت از بین برود؟"
+            )
 
-        # چک کنیم اگر عکسی در پوشه آپلود هست استفاده کنیم، وگرنه متن رو تحلیل کنیم
-        # (با ساختار جاوااسکریپتِ خودت که JSON می‌فرسته هماهنگ شد)
+        # ارسال عکس و پرامپت به مدل
         response = client.models.generate_content(
             model=MODEL_NAME,
-            contents=prompt
+            contents=[prompt, img]
         )
         
-        result_text = response.text if response.text else "تحلیل با موفقیت انجام شد."
+        result_text = response.text if response.text else "تحلیل انجام نشد."
         return jsonify({'analysis': result_text, 'result': result_text})
 
     except Exception as e:
-        print(f"ANALYZE ERROR: {str(e)}")
-        return jsonify({'analysis': f"خطا در تحلیل هوشمند.", 'result': f"خطا در تحلیل."})
+        print(f"ERROR: {str(e)}")
+        return jsonify({'analysis': f"خطا در پردازش: {str(e)}", 'result': "خطا."})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
