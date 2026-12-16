@@ -9,10 +9,8 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 # دریافت کلید هاگینگ فیس از Environment Variables در رندر
 HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
-# این مدل یکی از محبوب‌ترین‌هاست و باید حتماً روی هاگینگ فیس باشه
-client = InferenceClient(model="mistralai/Mistral-7B-Instruct-v0.2", token=HF_TOKEN) if HF_TOKEN else None
-
-
+# ۱. تعریف کلاینت بدون مدل (مدل رو مستقیم توی تابع می‌گیم)
+client = InferenceClient(token=HF_TOKEN) if HF_TOKEN else None
 
 @app.route('/')
 def index():
@@ -27,16 +25,29 @@ def chat():
         data = request.get_json() if request.is_json else request.form
         user_message = data.get('message', '').strip()
 
-        # اینجا مستقیماً مدل رو صدا می‌زنیم تا ارور ندیم
-        response = client.text_generation(
-            user_message,
-            model="gpt2", # یا هر مدلی که دوست داری
-            max_new_tokens=200
+        # اینجا مدل رو مستقیماً صدا می‌زنیم و از مدل Mistral استفاده می‌کنیم که خیلی قویه
+        response = client.chat_completion(
+            model="mistralai/Mistral-7B-Instruct-v0.2",
+            messages=[{"role": "user", "content": user_message}],
+            max_tokens=500
         )
         
-        return jsonify({'response': response, 'reply': response})
+        reply_text = response.choices[0].message.content
+        return jsonify({'response': reply_text, 'reply': reply_text})
+        
     except Exception as e:
-        return jsonify({'response': f'خطا: {str(e)}'})
+        # اگر مدل Mistral کار نکرد، بلافاصله مدل دوم رو تست کن
+        try:
+            response = client.chat_completion(
+                model="HuggingFaceH4/zephyr-7b-beta",
+                messages=[{"role": "user", "content": user_message}],
+                max_tokens=500
+            )
+            reply_text = response.choices[0].message.content
+            return jsonify({'response': reply_text, 'reply': reply_text})
+        except:
+            return jsonify({'response': f'خطای نهایی: {str(e)}'})
+
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
