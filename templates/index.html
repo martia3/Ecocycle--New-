@@ -305,7 +305,7 @@
     box.appendChild(userMsg);
     box.scrollTop = box.scrollHeight;
     appendHistory("سوال کاربر: " + text);
-
+    
     try {
       const res = await fetch('/chat', {
         method: 'POST',
@@ -358,71 +358,63 @@
   };
   $("stopVoice").onclick = () => { if (recognition) recognition.stop(); $("voiceBar").classList.remove("active"); };
 
-  // این تابع رو پیدا کن و جایگزین کن (برای دکمه تحلیل شیء)
   $("analyzeObjBtn").onclick = async () => {
     $("analysisResult").textContent = "در حال تحلیل هوشمند شئ با هوش مصنوعی...";
     appendHistory("درخواست تحلیل شئ ارسال شد.");
     try {
-      const formData = new FormData();
-      formData.append('action', 'analyze');
-      
-      // چک کردن فایل از اینپوت یا دوربین
-      const fileInput = $("imageUploader");
-      if (fileInput.files[0]) {
-        formData.append('image', fileInput.files[0]);
-      } else if (previewElem.src.startsWith('data:image')) {
-        const blob = await (await fetch(previewElem.src)).blob();
-        formData.append('image', blob, 'capture.jpg');
-      } else {
-        throw new Error("لطفاً ابتدا عکس را انتخاب یا ثبت کنید.");
-      }
-
       const res = await fetch('/analyze', {
         method: 'POST',
-        body: formData // ارسال به صورت FormData برای فرستادن فایل
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: "analyze" })
       });
-      
       const data = await res.json();
       const resultText = data.analysis || data.result || "تحلیل انجام شد.";
       $("analysisResult").textContent = resultText;
       appendHistory("نتیجه تحلیل شئ:\n" + resultText);
     } catch (e) {
-      $("analysisResult").textContent = "خطا: " + e.message;
-      appendHistory("خطا در تحلیل: " + e.message);
+      $("analysisResult").textContent = "خطا در ارتباط با سرور برای تحلیل شئ.";
     }
   };
 
-  // این تابع رو پیدا کن و جایگزین کن (برای دکمه کربن)
   $("carbonBtn").onclick = async () => {
     $("analysisResult").textContent = "در حال محاسبه ردپای کربن...";
     appendHistory("درخواست محاسبه کربن ارسال شد.");
     try {
-      const formData = new FormData();
-      formData.append('action', 'carbon');
-
-      const fileInput = $("imageUploader");
-      if (fileInput.files[0]) {
-        formData.append('image', fileInput.files[0]);
-      } else if (previewElem.src.startsWith('data:image')) {
-        const blob = await (await fetch(previewElem.src)).blob();
-        formData.append('image', blob, 'capture.jpg');
-      } else {
-        throw new Error("لطفاً ابتدا عکس را انتخاب یا ثبت کنید.");
-      }
-
       const res = await fetch('/analyze', {
         method: 'POST',
-        body: formData
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: "carbon" })
       });
-      
       const data = await res.json();
       const carbonText = data.analysis || data.result || "میزان کربن محاسبه شد.";
       $("analysisResult").textContent = carbonText;
       appendHistory("میزان کربن: " + carbonText);
     } catch (e) {
-      $("analysisResult").textContent = "خطا: " + e.message;
-      appendHistory("خطا در محاسبه کربن: " + e.message);
+      $("analysisResult").textContent = "خطا در محاسبه ردپای کربن.";
     }
+  };
+
+  $("guideToggleBtn").onclick = () => {
+    const g = $("guideText");
+    g.style.display = g.style.display === "block" ? "none" : "block";
+  };
+
+  $("clearHistoryBtn").onclick = () => {
+    historyBox.textContent = "تاریخچه پاک شد.";
+  };
+
+  $("downloadPdfBtn").onclick = () => {
+    const textData = historyBox.textContent;
+    const blob = new Blob([textData], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'EcoCycle-History.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    appendHistory("دانلود فایل تاریخچه انجام شد.");
   };
 </script>
 </body>
