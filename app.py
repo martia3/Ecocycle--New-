@@ -9,7 +9,9 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 # دریافت کلید هاگینگ فیس از Environment Variables در رندر
 HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
-client = InferenceClient(model="gpt2", token=HF_TOKEN) if HF_TOKEN else None
+# این مدل یکی از محبوب‌ترین‌هاست و باید حتماً روی هاگینگ فیس باشه
+client = InferenceClient(model="mistralai/Mistral-7B-Instruct-v0.2", token=HF_TOKEN) if HF_TOKEN else None
+
 
 
 @app.route('/')
