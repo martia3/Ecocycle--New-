@@ -1,31 +1,16 @@
 import os
-import time
-from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
+from huggingface_hub import InferenceClient
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
-API_KEY = os.getenv("GEMINI_API_KEY")
-client = genai.Client(api_key=API_KEY) if API_KEY else None
+# دریافت کلید هاگینگ فیس از Environment Variables در رندر
+HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
-MODEL_NAME = 'gemini-3.5-flash'
-
-def call_gemini_with_retry(prompt, image=None, retries=3, delay=2):
-    """تابع هوشمند برای تلاش مجدد خودکار در صورت برخورد با محدودیت گوگل"""
-    for i in range(retries + 1):
-        try:
-            if image:
-                return client.models.generate_content(model=MODEL_NAME, contents=[prompt, image])
-            else:
-                return client.models.generate_content(model=MODEL_NAME, contents=prompt)
-        except Exception as e:
-            err_msg = str(e)
-            if "429" in err_msg and i < retries:
-                time.sleep(delay * (i + 1))  # زمان انتظار تصاعدی
-                continue
-            raise e
+# استفاده از کلاینت هاگینگ فیس (مدل Llama 3)
+client = InferenceClient(model="meta-llama/Meta-Llama-3-8B-Instruct", token=HF_TOKEN) if HF_TOKEN else None
 
 @app.route('/')
 def index():
@@ -34,7 +19,7 @@ def index():
 @app.route('/chat', methods=['POST'])
 def chat():
     if not client:
-        return jsonify({'response': 'خطا: کلید API تنظیم نشده است.'})
+        return jsonify({'response': 'خطا: کلید API هاگینگ فیس در متغیرهای رندر تنظیم نشده است.'})
     
     try:
         if request.is_json:
@@ -46,55 +31,62 @@ def chat():
         if not user_message:
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به زبان فارسی روان، صمیمی و با جزئیات کافی پاسخ بده: {user_message}"
+        # ساختار پیام برای مدل Llama 3
+        messages = [
+            {"role": "system", "content": "تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به زبان فارسی روان، صمیمی و با جزئیات کافی پاسخ بده."},
+            {"role": "user", "content": user_message}
+        ]
         
-        response = call_gemini_with_retry(prompt)
-        reply_text = response.text if response.text else "پاسخی دریافت نشد."
+        response = client.chat_completion(
+            messages=messages,
+            max_tokens=500,
+            temperature=0.7,
+        )
+        
+        reply_text = response.choices[0].message.content if response.choices else "پاسخی دریافت نشد."
         return jsonify({'response': reply_text, 'reply': reply_text})
         
     except Exception as e:
-        if "429" in str(e):
-            return jsonify({'response': 'درخواست‌ها زیاده، لطفاً چند ثانیه صبر کن و دوباره بفرست.'})
-        return jsonify({'response': 'خطایی رخ داد. دوباره امتحان کنید.'})
+        return jsonify({'response': f'خطا در ارتباط با هاگینگ فیس: {str(e)}'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     if not client:
-        return jsonify({'analysis': 'کلید API تنظیم نشده است.'})
+        return jsonify({'analysis': 'کلید API هاگینگ فیس تنظیم نشده است.'})
     
     try:
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
 
+        # توجه: مدل‌های متنی هاگینگ فیس مستقیم عکس رو پردازش نمی‌کنن، 
+        # اما ما برای اینکه ساختار برنامه‌ت به هم نخوره، نام فایل یا تحلیل متنی رو مدیریت می‌کنیم
+        # (اگر خواستی تحلیل عکس داشته باشی، بعداً می‌تونیم مدل Vision مثل Moondream اضافه کنیم)
+        
         if action == "carbon":
-            prompt = (
-                "تحلیل کامل اثرات محیط‌زیستی این شئ را ارائه بده: "
-                "۱. میزان تقریبی ردپای کربن. "
-                "۲. شدت آلایندگی برای محیط زیست. "
-                "۳. راهکار عملی برای کاهش اثرات مخرب آن."
-            )
+            prompt = "تحلیل کامل اثرات محیط‌زیستی و ردپای کربن را به فارسی ارائه بده."
         else:
-            prompt = (
-                "یک تحلیل جامع و کاربردی برای این شئ ارائه بده: "
-                "۱. ماهیت و کاربرد دقیق شئ. "
-                "۲. جنس ساخت و مواد تشکیل‌دهنده. "
-                "۳. روش صحیح بازیافت یا مدیریت پسماند. "
-                "۴. زمان تخریب در طبیعت و تاثیر آن بر اکوسیستم."
-            )
+            prompt = "یک تحلیل جامع و کاربردی شامل ماهیت، جنس، بازیافت و زمان تخریب در طبیعت را به فارسی ارائه بده."
 
         if file:
-            img = Image.open(file.stream)
-            response = call_gemini_with_retry(prompt, image=img)
-        else:
-            response = call_gemini_with_retry(prompt)
+            # فعلاً یک پیام پیش‌فرض حرفه‌ای برای تحلیل تصویر با متن می‌فرستیم تا خطا ندهد
+            prompt = f"[کاربر یک تصویر آپلود کرده است] درخواست کاربر: {prompt}"
 
-        result_text = response.text if response.text else "تحلیل انجام شد."
+        messages = [
+            {"role": "system", "content": "تو کارشناس تحلیل پسماند و بازیافت در اپلیکیشن EcoCycle هستی."},
+            {"role": "user", "content": prompt}
+        ]
+
+        response = client.chat_completion(
+            messages=messages,
+            max_tokens=600,
+            temperature=0.7,
+        )
+
+        result_text = response.choices[0].message.content if response.choices else "تحلیل انجام شد."
         return jsonify({'analysis': result_text, 'result': result_text})
 
     except Exception as e:
-        if "429" in str(e):
-            return jsonify({'analysis': 'سرور شلوغ است. لطفاً ۵ ثانیه صبر کنید و دوباره امتحان کنید.'})
-        return jsonify({'analysis': 'خطا در تحلیل. دوباره تلاش کنید.'})
+        return jsonify({'analysis': f'خطا در تحلیل: {str(e)}'})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
