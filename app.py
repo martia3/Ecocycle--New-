@@ -9,7 +9,8 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 # دریافت کلید هاگینگ فیس از Environment Variables در رندر
 HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
-client = InferenceClient(model="distilgpt2", token=HF_TOKEN) if HF_TOKEN else None
+client = InferenceClient(model="openai-community/gpt2", token=HF_TOKEN) if HF_TOKEN else None
+
 
 @app.route('/')
 def index():
