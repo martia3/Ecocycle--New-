@@ -9,8 +9,8 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 # دریافت کلید هاگینگ فیس از Environment Variables در رندر
 HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
-# استفاده از کلاینت هاگینگ فیس (مدل Llama 3)
-client = InferenceClient(model="meta-llama/Meta-Llama-3-8B-Instruct", token=HF_TOKEN) if HF_TOKEN else None
+# استفاده از کلاینت هاگینگ فیس (مدل Llama 3)# مدل جدید و بسیار سبک و بدون محدودیت دسترسی شدید
+client = InferenceClient(model="HuggingFaceH4/zephyr-7b-beta", token=HF_TOKEN) if HF_TOKEN else None
 
 @app.route('/')
 def index():
