@@ -1,4 +1,4 @@
+google-genai
 flask
-gunicorn
 pillow
-huggingface_hub
+gunicorn
