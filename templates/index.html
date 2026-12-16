@@ -226,9 +226,10 @@
   const videoElem = $("cameraVideo");
   const previewElem = $("photoPreview");
   const placeholderElem = $("photoPlaceholder");
+  const imageUploader = $("imageUploader");
 
-  $("uploadBtn").onclick = () => $("imageUploader").click();
-  $("imageUploader").onchange = e => {
+  $("uploadBtn").onclick = () => imageUploader.click();
+  imageUploader.onchange = e => {
     const file = e.target.files[0];
     if (file) {
       if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
@@ -294,6 +295,51 @@
     appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
   };
 
+  // تابع کمکی برای ارسال فرم (شامل عکس)
+  async function sendAnalysisRequest(actionType) {
+    const resultDiv = $("analysisResult");
+    resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
+    appendHistory(`درخواست ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'} ارسال شد.`);
+
+    const formData = new FormData();
+    formData.append('action', actionType);
+    
+    // اگر عکس از گالری است
+    if (imageUploader.files[0]) {
+      formData.append('image', imageUploader.files[0]);
+    } 
+    // اگر عکس از دوربین است
+    else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
+      const blob = await (await fetch(previewElem.src)).blob();
+      formData.append('image', blob, 'capture.jpg');
+    }
+
+    try {
+      const res = await fetch('/analyze', {
+        method: 'POST',
+        body: formData // استفاده از FormData به جای JSON برای ارسال فایل
+      });
+      const data = await res.json();
+
+      // بررسی خطای سهمیه گوگل
+      if (data.error && data.error.includes("429")) {
+        resultDiv.textContent = "سهمیه رایگان روزانه شما تمام شده است. لطفا فردا دوباره تلاش کنید.";
+        appendHistory("خطا: سهمیه گوگل تمام شده است.");
+        return;
+      }
+
+      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
+      resultDiv.textContent = resultText;
+      appendHistory("نتیجه تحلیل:\n" + resultText);
+    } catch (e) {
+      resultDiv.textContent = "خطا در ارتباط با سرور.";
+      appendHistory("خطای اتصال در بخش تحلیل.");
+    }
+  }
+
+  $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
+  $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
+
   async function sendChat() {
     const text = $("chatInput").value.trim();
     if (!text) return;
@@ -305,7 +351,7 @@
     box.appendChild(userMsg);
     box.scrollTop = box.scrollHeight;
     appendHistory("سوال کاربر: " + text);
-    
+
     try {
       const res = await fetch('/chat', {
         method: 'POST',
@@ -313,18 +359,28 @@
         body: JSON.stringify({ message: text })
       });
       const data = await res.json();
+
+      // مدیریت خطای سهمیه در چت
+      if (data.error && data.error.includes("429")) {
+        throw new Error("429");
+      }
+
       const aiMsg = document.createElement("div");
       aiMsg.className = "msg ai";
-      aiMsg.textContent = data.response || data.reply || "پاسخ دریافت شد.";
+      aiMsg.textContent = data.response || data.reply || "پاسخی دریافت نشد.";
       box.appendChild(aiMsg);
       box.scrollTop = box.scrollHeight;
       appendHistory("پاسخ هوش مصنوعی: " + aiMsg.textContent);
     } catch (err) {
       const aiMsg = document.createElement("div");
       aiMsg.className = "msg ai";
-      aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
+      if (err.message === "429") {
+        aiMsg.textContent = "سهمیه رایگان امروز تمام شده است. فردا دوباره امتحان کنید.";
+      } else {
+        aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
+      }
       box.appendChild(aiMsg);
-      appendHistory("خطا در ارتباط چت.");
+      appendHistory("خطا در چت.");
     }
   }
 
@@ -358,42 +414,6 @@
   };
   $("stopVoice").onclick = () => { if (recognition) recognition.stop(); $("voiceBar").classList.remove("active"); };
 
-  $("analyzeObjBtn").onclick = async () => {
-    $("analysisResult").textContent = "در حال تحلیل هوشمند شئ با هوش مصنوعی...";
-    appendHistory("درخواست تحلیل شئ ارسال شد.");
-    try {
-      const res = await fetch('/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: "analyze" })
-      });
-      const data = await res.json();
-      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
-      $("analysisResult").textContent = resultText;
-      appendHistory("نتیجه تحلیل شئ:\n" + resultText);
-    } catch (e) {
-      $("analysisResult").textContent = "خطا در ارتباط با سرور برای تحلیل شئ.";
-    }
-  };
-
-  $("carbonBtn").onclick = async () => {
-    $("analysisResult").textContent = "در حال محاسبه ردپای کربن...";
-    appendHistory("درخواست محاسبه کربن ارسال شد.");
-    try {
-      const res = await fetch('/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: "carbon" })
-      });
-      const data = await res.json();
-      const carbonText = data.analysis || data.result || "میزان کربن محاسبه شد.";
-      $("analysisResult").textContent = carbonText;
-      appendHistory("میزان کربن: " + carbonText);
-    } catch (e) {
-      $("analysisResult").textContent = "خطا در محاسبه ردپای کربن.";
-    }
-  };
-
   $("guideToggleBtn").onclick = () => {
     const g = $("guideText");
     g.style.display = g.style.display === "block" ? "none" : "block";
@@ -417,5 +437,3 @@
     appendHistory("دانلود فایل تاریخچه انجام شد.");
   };
 </script>
-</body>
-</html>
