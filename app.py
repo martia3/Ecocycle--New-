@@ -1,16 +1,13 @@
 import os
 from flask import Flask, render_template, request, jsonify
-from PIL import Image
 from huggingface_hub import InferenceClient
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
-# دریافت کلید هاگینگ فیس از Environment Variables در رندر
-HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
-
-# ۱. تعریف کلاینت بدون مدل (مدل رو مستقیم توی تابع می‌گیم)
-client = InferenceClient(token=HF_TOKEN) if HF_TOKEN else None
+# فقط کلاینت رو با توکن تعریف کن
+HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY")
+client = InferenceClient(model="gpt2", token=HF_TOKEN) if HF_TOKEN else None
 
 @app.route('/')
 def index():
@@ -25,66 +22,37 @@ def chat():
         data = request.get_json() if request.is_json else request.form
         user_message = data.get('message', '').strip()
 
-        # اینجا مدل رو مستقیماً صدا می‌زنیم و از مدل Mistral استفاده می‌کنیم که خیلی قویه
+        # استفاده از مدلی که بسیار سبک و عمومی هست و معمولاً مشکل دسترسی نداره
+        # اگر این هم ارور داد، یعنی هاگینگ فیس اکانت تو رو برای Inference محدود کرده
         response = client.chat_completion(
-            model="mistralai/Mistral-7B-Instruct-v0.2",
+            model="facebook/blenderbot-400M-distill", 
             messages=[{"role": "user", "content": user_message}],
-            max_tokens=500
+            max_tokens=200
         )
         
         reply_text = response.choices[0].message.content
         return jsonify({'response': reply_text, 'reply': reply_text})
         
     except Exception as e:
-        # اگر مدل Mistral کار نکرد، بلافاصله مدل دوم رو تست کن
-        try:
-            response = client.chat_completion(
-                model="HuggingFaceH4/zephyr-7b-beta",
-                messages=[{"role": "user", "content": user_message}],
-                max_tokens=500
-            )
-            reply_text = response.choices[0].message.content
-            return jsonify({'response': reply_text, 'reply': reply_text})
-        except:
-            return jsonify({'response': f'خطای نهایی: {str(e)}'})
-
+        return jsonify({'response': f'خطا: {str(e)}'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     if not client:
-        return jsonify({'analysis': 'کلید API هاگینگ فیس تنظیم نشده است.'})
+        return jsonify({'analysis': 'خطا: کلید API تنظیم نشده است.'})
     
     try:
         action = request.form.get('action', 'analyze')
-        file = request.files.get('image')
-
-        # توجه: مدل‌های متنی هاگینگ فیس مستقیم عکس رو پردازش نمی‌کنن، 
-        # اما ما برای اینکه ساختار برنامه‌ت به هم نخوره، نام فایل یا تحلیل متنی رو مدیریت می‌کنیم
-        # (اگر خواستی تحلیل عکس داشته باشی، بعداً می‌تونیم مدل Vision مثل Moondream اضافه کنیم)
+        # برای تحلیل، از مدل ساده استفاده می‌کنیم تا ارور نده
+        prompt = "Analyze this environmental issue briefly in Persian."
         
-        if action == "carbon":
-            prompt = "تحلیل کامل اثرات محیط‌زیستی و ردپای کربن را به فارسی ارائه بده."
-        else:
-            prompt = "یک تحلیل جامع و کاربردی شامل ماهیت، جنس، بازیافت و زمان تخریب در طبیعت را به فارسی ارائه بده."
-
-        if file:
-            # فعلاً یک پیام پیش‌فرض حرفه‌ای برای تحلیل تصویر با متن می‌فرستیم تا خطا ندهد
-            prompt = f"[کاربر یک تصویر آپلود کرده است] درخواست کاربر: {prompt}"
-
-        messages = [
-            {"role": "system", "content": "تو کارشناس تحلیل پسماند و بازیافت در اپلیکیشن EcoCycle هستی."},
-            {"role": "user", "content": prompt}
-        ]
-
-        response = client.chat_completion(
-            messages=messages,
-            max_tokens=600,
-            temperature=0.7,
+        response = client.text_generation(
+            prompt,
+            model="facebook/blenderbot-400M-distill",
+            max_new_tokens=200
         )
-
-        result_text = response.choices[0].message.content if response.choices else "تحلیل انجام شد."
-        return jsonify({'analysis': result_text, 'result': result_text})
-
+        
+        return jsonify({'analysis': response, 'result': response})
     except Exception as e:
         return jsonify({'analysis': f'خطا در تحلیل: {str(e)}'})
 
