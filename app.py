@@ -12,11 +12,11 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
 
-# مدل استاندارد و پایدار جمینای
+# استفاده دقیق از مدل درخواستی شما: 3.5-flash
 MODEL_ID = 'gemini-3.5-flash'
 
 def call_gemini_with_retry(contents, retries=3, delay=2):
-    """تابع کمکی برای تلاش مجدد در صورت بروز ارورهای موقت یا 429"""
+    """تابع کمکی برای مدیریت ارورهای 429 و تلاش مجدد خودکار"""
     if not client:
         return "خطا: کلید API جمینای در تنظیمات رندر تعریف نشده است."
     
@@ -30,12 +30,12 @@ def call_gemini_with_retry(contents, retries=3, delay=2):
         except errors.APIError as e:
             if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
                 if attempt < retries - 1:
-                    time.sleep(delay * (attempt + 1)) # صبر کردن به صورت تصاعدی
+                    time.sleep(delay * (attempt + 1)) # صبر کردن تصاعدی برای رد شدن از محدودیت
                     continue
-            return f"خطا در ارتباط با هوش مصنوعی (گوگل): {str(e)}"
+            return f"خطا در ارتباط با هوش مصنوعی: {str(e)}"
         except Exception as e:
             return f"خطای ناشناخته: {str(e)}"
-    return "سهمیه درخواست‌های جمینای موقتاً به پایان رسیده است. لطفاً چند لحظه دیگر صبر کنید."
+    return "سهمیه درخواست‌ها موقتاً به پایان رسیده است. لطفاً چند لحظه دیگر دوباره تلاش کنید."
 
 @app.route('/')
 def index():
@@ -76,7 +76,7 @@ def analyze():
                 image = Image.open(file)
                 contents.append(image)
             except Exception as img_err:
-                return jsonify({'analysis': f'خطا در پردازش تصویر: مرفق یا فرمت تصویر نامعتبر است.'})
+                return jsonify({'analysis': 'خطا در پردازش تصویر: فرمت تصویر نامعتبر است.'})
 
         result_text = call_gemini_with_retry(contents)
         return jsonify({'analysis': result_text, 'result': result_text})
