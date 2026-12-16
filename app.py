@@ -1,16 +1,16 @@
 import os
-import google.generativeai as genai # تغییر این خط
+from google import genai # کتابخانه جدید طبق درخواست تو
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
 
 app = Flask(__name__)
 
-# تنظیمات API
+# تنظیمات کلاینت جدید
 API_KEY = os.getenv("GEMINI_API_KEY")
-genai.configure(api_key=API_KEY)
+client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# استفاده از مدل 3.5
-MODEL_NAME = 'gemini-1.5-flash' # در این کتابخانه، flash-lite با همین نام یا نسخه مشابه کار می‌کنه
+# مدل دقیق 3.5 که تاکید داشتی
+MODEL_NAME = 'gemini-3.5-flash'
 
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -26,25 +26,17 @@ def chat():
         data = request.get_json() or {}
         user_message = data.get('message', '').strip()
         
-        if not user_message:
-            return jsonify({'error': 'پیام خالی است.'}), 400
-            
-        if not API_KEY:
-            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
+        if not user_message or not client:
+            return jsonify({'error': 'خطا در اتصال یا پیام خالی است.'}), 400
 
         prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
-        
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content(prompt)
-        
-        if response.text:
-            return jsonify({'reply': response.text})
-        else:
-            return jsonify({'reply': "پاسخی دریافت نشد."})
-            
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+        )
+        return jsonify({'reply': response.text})
     except Exception as e:
-        print(f"CHAT ERROR: {str(e)}")
-        return jsonify({'error': f"خطا در ارتباط با هوش مصنوعی: {str(e)}"}), 500
+        return jsonify({'error': str(e)}), 500
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -57,22 +49,48 @@ def analyze():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        if not API_KEY:
-            return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
+        if not client:
+            return jsonify({'error': 'API Key یافت نشد.'}), 500
 
-        # آماده‌سازی تصویر برای مدل
         img = Image.open(filepath)
         prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
         
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content([prompt, img])
-        
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[prompt, img]
+        )
         return jsonify({'result': response.text})
-
     except Exception as e:
-        print(f"ANALYZE ERROR: {str(e)}")
-        return jsonify({'error': f"خطا در تحلیل تصویر: {str(e)}"}), 500
+        return jsonify({'error': str(e)}), 500
+    finally:
+        if filepath and os.path.exists(filepath):
+            os.remove(filepath)
+
+@app.route('/carbon', methods=['POST'])
+def carbon():
+    """مسیر جداگانه برای دکمه کربن طبق خواسته تو"""
+    filepath = None
+    try:
+        if 'image' not in request.files:
+            return jsonify({'error': 'تصویری ارسال نشده است.'}), 400
         
+        file = request.files['image']
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
+        file.save(filepath)
+
+        if not client:
+            return jsonify({'error': 'API Key یافت نشد.'}), 500
+
+        img = Image.open(filepath)
+        prompt = "میزان ردپای کربن این پسماند را با واحد مربوطه به زبان فارسی و با دقت بالا اعلام کن."
+        
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[prompt, img]
+        )
+        return jsonify({'result': response.text})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
     finally:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
