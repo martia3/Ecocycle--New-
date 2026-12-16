@@ -10,7 +10,9 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
 # استفاده از کلاینت هاگینگ فیس (مدل Llama 3)# مدل جدید و بسیار سبک و بدون محدودیت دسترسی شدید
-client = InferenceClient(model="HuggingFaceH4/zephyr-7b-beta", token=HF_TOKEN) if HF_TOKEN else None
+# این مدل بسیار معروف و همیشه در دسترس هست
+client = InferenceClient(model="gpt2", token=HF_TOKEN) if HF_TOKEN else None
+
 
 @app.route('/')
 def index():
