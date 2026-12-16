@@ -1,16 +1,16 @@
 import os
-import google.generativeai as genai # تغییر این خط
+from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
 
 app = Flask(__name__)
 
-# تنظیمات API
+# راه‌اندازی کلاینت جدید گوگل
 API_KEY = os.getenv("GEMINI_API_KEY")
-genai.configure(api_key=API_KEY)
+client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# استفاده از مدل 3.5
-MODEL_NAME = 'gemini-1.5-flash' # در این کتابخانه، flash-lite با همین نام یا نسخه مشابه کار می‌کنه
+# استفاده از دقیقاً همان مدلی که گوگل در لاگ پیشنهاد داده
+MODEL_NAME = 'gemini-3.5-flash-lite'
 
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
@@ -29,15 +29,17 @@ def chat():
         if not user_message:
             return jsonify({'error': 'پیام خالی است.'}), 400
             
-        if not API_KEY:
+        if not client:
             return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
+        # استفاده از مدل 3.5 که گوگل پیشنهاد داده
         prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=prompt,
+        )
         
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content(prompt)
-        
-        if response.text:
+        if response and response.text:
             return jsonify({'reply': response.text})
         else:
             return jsonify({'reply': "پاسخی دریافت نشد."})
@@ -57,15 +59,17 @@ def analyze():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        if not API_KEY:
+        if not client:
             return jsonify({'error': 'کلید API تنظیم نشده است.'}), 500
 
-        # آماده‌سازی تصویر برای مدل
         img = Image.open(filepath)
         prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
         
-        model = genai.GenerativeModel(MODEL_NAME)
-        response = model.generate_content([prompt, img])
+        # ارسال تصویر با مدل 3.5
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=[prompt, img]
+        )
         
         return jsonify({'result': response.text})
 
