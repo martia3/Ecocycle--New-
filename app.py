@@ -3,13 +3,13 @@ from google import genai
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
 
+app = Flask(__app.name if hasattr(app, '__name__') else 'app') # Fix potential naming issue
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY) if API_KEY else None
 
-# استفاده از مدل Flash برای سرعت حداکثری در چت و تحلیل
 MODEL_NAME = 'gemini-3.5-flash'
 
 @app.route('/')
@@ -22,19 +22,22 @@ def chat():
         return jsonify({'response': 'خطا: کلید API تنظیم نشده است.'})
     
     try:
-        # اضافه کردن قابلیت خواندن از هر فرمتی (JSON یا Form Data) برای جلوگیری از خطا
         if request.is_json:
             data = request.get_json()
         else:
             data = request.form
 
         user_message = data.get('message', '').strip()
-        
         if not user_message:
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        # پرامپت بسیار سبک برای سرعت فوق‌العاده
-        prompt = f"پاسخ بسیار کوتاه، سریع و صمیمی به فارسی: {user_message}"
+        # پرامپت جدید: پاسخ کامل، صمیمی و آموزنده (نه خیلی کوتاه)
+        prompt = (
+            "تو دستیار هوشمند محیط‌زیست EcoCycle هستی. "
+            "به زبان فارسی روان، صمیمی و با جزئیات کافی اما بدون زیاده‌گویی پاسخ بده. "
+            "اگر سوال کاربر در مورد محیط زیست بود، کمی توضیح علمی بده. "
+            f"سوال کاربر: {user_message}"
+        )
         
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -46,10 +49,9 @@ def chat():
         
     except Exception as e:
         err_str = str(e)
-        print(f"Chat Error: {err_str}") # چاپ خطا در کنسول برای عیب‌یابی
         if "429" in err_str:
-            return jsonify({'response': 'سهمیه تمام شده. کمی صبر کن.'})
-        return jsonify({'response': 'خطای ارتباطی. دوباره بفرست.'})
+            return jsonify({'response': 'به دلیل درخواست‌های زیاد، گوگل موقتاً اجازه پاسخ‌دهی نمی‌دهد. لطفاً ۱ دقیقه صبر کنید.'})
+        return jsonify({'response': 'خطایی رخ داد. دوباره امتحان کنید.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -60,16 +62,21 @@ def analyze():
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
 
-        # همان پرامپت‌های فوق‌سریع قبلی
+        # پرامپت‌های جدید: جامع و کامل (نه فقط یک خط)
         if action == "carbon":
-            prompt = "فقط در ۳ خط: میزان ردپای کربن، شدت آلایندگی و راهکار کاهش آن برای این شئ."
+            prompt = (
+                "تحلیل کامل اثرات محیط‌زیستی این شئ را ارائه بده: "
+                "۱. میزان تقریبی ردپای کربن. "
+                "۲. شدت آلایندگی برای محیط زیست. "
+                "۳. راهکار عملی برای کاهش اثرات مخرب آن."
+            )
         else:
             prompt = (
-                "خیلی کوتاه و تیتروار: \n"
-                "1. چیست؟\n"
-                "2. جنس؟\n"
-                "3. بازیافت؟\n"
-                "4. تجزیه؟"
+                "یک تحلیل جامع و کاربردی برای این شئ ارائه بده: "
+                "۱. ماهیت و کاربرد دقیق شئ. "
+                "۲. جنس ساخت و مواد تشکیل‌دهنده. "
+                "۳. روش صحیح بازیافت یا مدیریت پسماند. "
+                "۴. زمان تخریب در طبیعت و تاثیر آن بر اکوسیستم."
             )
 
         if file:
@@ -84,8 +91,8 @@ def analyze():
     except Exception as e:
         err_str = str(e)
         if "429" in err_str:
-            return jsonify({'analysis': 'سهمیه تمام شده.'})
-        return jsonify({'analysis': 'خطا در تحلیل.'})
+            return jsonify({'analysis': 'درخواست‌های شما زیاد است. لطفاً کمی صبر کنید تا سهمیه بازگردد.'})
+        return jsonify({'analysis': 'خطا در تحلیل. دوباره تلاش کنید.'})
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
