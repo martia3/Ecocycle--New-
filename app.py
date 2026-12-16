@@ -1,8 +1,41 @@
 import os
+import time
 from flask import Flask, render_template, request, jsonify
+from PIL import Image
+from google import genai
+from google.genai import errors
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
+
+# دریافت کلید جمینای از متغیرهای رندر
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+client = genai.Client(api_key=GEMINI_API_KEY) if GEMINI_API_KEY else None
+
+# مدل استاندارد و پایدار جمینای
+MODEL_ID = 'gemini-3.5-flash'
+
+def call_gemini_with_retry(contents, retries=3, delay=2):
+    """تابع کمکی برای تلاش مجدد در صورت بروز ارورهای موقت یا 429"""
+    if not client:
+        return "خطا: کلید API جمینای در تنظیمات رندر تعریف نشده است."
+    
+    for attempt in range(retries):
+        try:
+            response = client.models.generate_content(
+                model=MODEL_ID,
+                contents=contents
+            )
+            return response.text
+        except errors.APIError as e:
+            if "429" in str(e) or "RESOURCE_EXHAUSTED" in str(e):
+                if attempt < retries - 1:
+                    time.sleep(delay * (attempt + 1)) # صبر کردن به صورت تصاعدی
+                    continue
+            return f"خطا در ارتباط با هوش مصنوعی (گوگل): {str(e)}"
+        except Exception as e:
+            return f"خطای ناشناخته: {str(e)}"
+    return "سهمیه درخواست‌های جمینای موقتاً به پایان رسیده است. لطفاً چند لحظه دیگر صبر کنید."
 
 @app.route('/')
 def index():
@@ -12,29 +45,18 @@ def index():
 def chat():
     try:
         data = request.get_json() if request.is_json else request.form
-        user_message = data.get('message', '').strip().lower()
+        user_message = data.get('message', '').strip()
         
         if not user_message:
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        # پاسخ‌دهی هوشمند محیط‌زیستی بر اساس کلمات کلیدی
-        if "پلاستیک" in user_message or "بطری" in user_message:
-            reply = "ظروف و بطری‌های پلاستیکی (PET) صدها سال در طبیعت باقی می‌مانند. بهتر است آن‌ها را تفکیک کرده و به غرفه‌های بازیافت تحویل دهید."
-        elif "کاغذ" in user_message or "مقوا" in user_message:
-            reply = "کاغذ و مقوا قابل بازیافت هستند. بازیافت هر تن کاغذ می‌تواند از قطع شدن تعداد زیادی درخت جلوگیری کند."
-        elif "شیشه" in user_message:
-            reply = "شیشه یکی از بهترین مواد برای بازیافت است زیرا بدون افت کیفیت بارها و بارها ذوب و بازیافت می‌شود."
-        elif "باتری" in user_message or "الکترونیک" in user_message:
-            reply = "هشدار: پسماندهای الکترونیکی و باتری‌ها حاوی فلزات سنگین و سمی هستند. هرگز آن‌ها را در زباله‌های خانگی نیندازید!"
-        elif "کربن" in user_message or "ردپا" in user_message:
-            reply = "ردپای کربن میزان انتشار گازهای گلخانه‌ای توسط فعالیت‌های انسانی است. کاهش مصرف انرژی و استفاده از وسایل حمل‌ونقل عمومی به کاهش آن کمک می‌کند."
-        else:
-            reply = f"سلام! من دستیار هوشمند EcoCycle هستم. پیام شما ('{user_message}') دریافت شد. برای حفظ محیط‌زیست، تفکیک زباله از مبدأ را فراموش نکنید!"
-
-        return jsonify({'response': reply, 'reply': reply})
+        prompt = f"تو دستیار هوشمند محیط‌زیست اپلیکیشن EcoCycle هستی. به زبان فارسی روان و صمیمی پاسخ بده: {user_message}"
+        
+        reply_text = call_gemini_with_retry(prompt)
+        return jsonify({'response': reply_text, 'reply': reply_text})
         
     except Exception as e:
-        return jsonify({'response': f'خطا:لغو پردازش {str(e)}'})
+        return jsonify({'response': f'خطا: {str(e)}'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -43,11 +65,22 @@ def analyze():
         file = request.files.get('image')
         
         if action == "carbon":
-            analysis_text = "📊 تحلیل ردپای کربن: میزان انتشار تخمینی این پسماند پایین است، اما بازیافت آن می‌تواند تا ۷۰ درصد از انتشار گازهای گلخانه‌ای جلوگیری کند."
+            prompt = "یک تحلیل جامع درباره ردپای کربن، میزان انتشار گازهای گلخانه‌ای و راه‌های کاهش آن به زبان فارسی ارائه بده."
         else:
-            analysis_text = "🔍 تحلیل تصویر پسماند: این شیء قابلیت بازیافت دارد. جنس آن پلاستیک/کاغذ فشرده است و توصیه می‌شود در سطل بازیافت خشک انداخته شود."
+            prompt = "این تصویر پسماند را تحلیل کن: جنس آن چیست، چقدر طول می‌کشد در طبیعت تجزیه شود، و روش بازیافت صحیح آن به زبان فارسی چیست؟"
 
-        return jsonify({'analysis': analysis_text, 'result': analysis_text})
+        contents = [prompt]
+        
+        if file:
+            try:
+                image = Image.open(file)
+                contents.append(image)
+            except Exception as img_err:
+                return jsonify({'analysis': f'خطا در پردازش تصویر: مرفق یا فرمت تصویر نامعتبر است.'})
+
+        result_text = call_gemini_with_retry(contents)
+        return jsonify({'analysis': result_text, 'result': result_text})
+        
     except Exception as e:
         return jsonify({'analysis': f'خطا در تحلیل تصویر: {str(e)}'})
 
