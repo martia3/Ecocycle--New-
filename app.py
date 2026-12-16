@@ -59,5 +59,5 @@ def analyze():
             return jsonify({'error': '429', 'analysis': 'Quota exceeded.'})
         return jsonify({'analysis': f'Error: {err_str}'})
 
-if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
+if __name__ == '__main__':
