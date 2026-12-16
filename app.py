@@ -11,7 +11,8 @@ HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY") # یا HF_TOKEN
 
 # این مدل بسیار معروف و همیشه در دسترس هست
 client = InferenceClient(model="distilgpt2", token=HF_TOKEN) if HF_TOKEN else None
-
+اااااا
+اااااا
 
 @app.route('/')
 def index():
