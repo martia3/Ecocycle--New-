@@ -1,13 +1,11 @@
 import os
 import requests
-import time
 import base64
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 
-# تنظیمات کلید و مدل ۳.۵ فلش
 API_KEY = os.getenv("GEMINI_API_KEY")
 MODEL_NAME = 'gemini-3.5-flash'
 GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
@@ -21,7 +19,6 @@ def encode_image(image_path):
         return base64.b64encode(image_file.read()).decode('utf-8')
 
 def call_gemini_rest(prompt, image_path=None):
-    """تابع پایدار با سیستم تلاش مجدد برای جلوگیری از تایم‌اوت و خطای ۵۰۳"""
     if not API_KEY:
         return "خطا: کلید API تنظیم نشده است."
 
@@ -35,33 +32,22 @@ def call_gemini_rest(prompt, image_path=None):
             "inline_data": {"mime_type": "image/jpeg", "data": base64_image}
         })
 
-    max_retries = 3
-    for attempt in range(max_retries):
-        try:
-            # افزایش تایم‌اوت به ۴۵ ثانیه برای اطمینان کامل از پاسخ‌دهی گوگل
-            response = requests.post(GEMINI_URL, json=payload, timeout=45)
+    try:
+        # تایم‌اوت ۲۵ ثانیه تا زیر سقف گانیتور بماند و کرش نکند
+        response = requests.post(GEMINI_URL, json=payload, timeout=25)
+        
+        if response.status_code == 200:
+            data = response.json()
+            return data['candidates'][0]['content']['parts'][0]['text'].strip()
+        elif response.status_code == 503:
+            return "سرورهای گوگل موقتاً شلوغ هستند. لطفاً دوباره تلاش کنید."
+        else:
+            return f"خطای ارتباط با هوش مصنوعی (کد: {response.status_code})"
             
-            if response.status_code == 200:
-                data = response.json()
-                return data['candidates'][0]['content']['parts'][0]['text'].strip()
-            
-            elif response.status_code in [503, 429]:
-                if attempt < max_retries - 1:
-                    time.sleep(2)
-                    continue
-                return "سرورهای گوگل در حال حاضر شلوغ هستند. لطفاً یک لحظه دیگر تلاش کنید."
-            else:
-                return f"خطای ارتباط با هوش مصنوعی (کد: {response.status_code})"
-                
-        except requests.exceptions.Timeout:
-            if attempt < max_retries - 1:
-                time.sleep(2)
-                continue
-            return "زمان پاسخگویی به پایان رسید. لطفاً دوباره تلاش کنید."
-        except Exception as e:
-            return "خطای غیرمنتظره‌ای در ارتباط رخ داد. لطفاً دوباره تلاش کنید."
-            
-    return "پاسخی دریافت نشد."
+    except requests.exceptions.Timeout:
+        return "زمان پاسخگویی طولانی شد. لطفاً تصویر کوچک‌تر یا متن کوتاه‌تری بفرستید."
+    except Exception as e:
+        return "خطای ارتباطی رخ داد. لطفاً دوباره تلاش کنید."
 
 @app.route('/')
 def index():
@@ -72,12 +58,10 @@ def chat():
     try:
         data = request.get_json() if request.is_json else request.form
         user_message = data.get('message', '').strip()
-        
         if not user_message:
             return jsonify({'reply': 'لطفاً پیامی بنویسید.'})
 
-        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به فارسی روان و صمیمی پاسخ بده: {user_message}"
-        reply = call_gemini_rest(prompt)
+        reply = call_gemini_rest(f"به فارسی روان پاسخ بده: {user_message}")
         return jsonify({'reply': reply})
     except Exception:
         return jsonify({'reply': 'خطا در پردازش پیام.'})
@@ -93,8 +77,7 @@ def analyze():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        prompt = "این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت."
-        result = call_gemini_rest(prompt, filepath)
+        result = call_gemini_rest("این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت.", filepath)
         return jsonify({'result': result})
     except Exception:
         return jsonify({'result': 'خطا در پردازش تصویر.'})
@@ -113,8 +96,7 @@ def carbon():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
         file.save(filepath)
 
-        prompt = "میزان ردپای کربن این پسماند را با واحد مربوطه به زبان فارسی و با دقت بالا اعلام کن."
-        result = call_gemini_rest(prompt, filepath)
+        result = call_gemini_rest("میزان ردپای کربن این پسماند را با واحد مربوطه به زبان فارسی و با دقت بالا اعلام کن.", filepath)
         return jsonify({'result': result})
     except Exception:
         return jsonify({'result': 'خطا در محاسبه کربن.'})
