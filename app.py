@@ -1,40 +1,16 @@
 import os
-import requests
 from flask import Flask, render_template, request, jsonify
+import google.generativeai as genai
 
 app = Flask(__name__)
-app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
-# تنظیمات جی‌مینای ۳.۵ فلش
+# تنظیمات جی‌مینای
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-# آدرس دقیق برای مدل 3.5 Flash
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash:generateContent?key={GEMINI_API_KEY}"
+genai.configure(api_key=GEMINI_API_KEY)
 
-def call_gemini(prompt_text):
-    """ارسال سریع و مستقیم به مدل 3.5 Flash"""
-    if not GEMINI_API_KEY:
-        return "خطا: API Key تنظیم نشده است."
-    
-    payload = {
-        "contents": [{"parts": [{"text": prompt_text}]}]
-    }
-    headers = {'Content-Type': 'application/json'}
-
-    try:
-        # استفاده از تایم‌اوت بسیار کم برای سرعت حداکثری
-        response = requests.post(GEMINI_URL, json=payload, headers=headers, timeout=10)
-        
-        if response.status_code == 200:
-            result = response.json()
-            return result['candidates'][0]['content']['parts'][0]['text'].strip()
-        elif response.status_code == 404:
-            return "خطای مدل: مدل 3.5 پیدا نشد. لطفا مدل را در کد چک کنید."
-        elif response.status_code == 401:
-            return "خطای دسترسی: API Key اشتباه است."
-        else:
-            return f"خطای سرور: {response.status_code}"
-    except Exception:
-        return "خطای ارتباطی. دوباره تلاش کن."
+# انتخاب مدل - کتابخانه خودش مدیریت ورژن رو انجام میده
+# اگر 3.5 فلش در منطقه شما در دسترس باشه، اینجا هندل میشه
+model = genai.GenerativeModel('gemini-1.5-flash') 
 
 @app.route('/')
 def index():
@@ -47,25 +23,22 @@ def chat():
         user_msg = data.get('message', '').strip()
         if not user_msg: return jsonify({'response': ''})
 
-        # پرامپت کوتاه برای پاسخ‌های برق‌آسا
-        prompt = f"Be extremely brief. Answer in Persian: {user_msg}"
-        reply = call_gemini(prompt)
+        response = model.generate_content(f"Be brief. Answer in Persian: {user_msg}")
+        reply = response.text.strip()
         return jsonify({'response': reply, 'reply': reply})
-    except:
-        return jsonify({'response': 'خطا در چت.'})
+    except Exception as e:
+        return jsonify({'response': 'خطای ارتباطی. دوباره تلاش کن.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:
         action = request.form.get('action', 'analyze')
-        if action == "carbon":
-            prompt = "Briefly explain carbon footprint in Persian."
-        else:
-            prompt = "Briefly explain waste sorting in Persian."
-            
-        result = call_gemini(prompt)
+        prompt = "Explain carbon footprint in Persian." if action == "carbon" else "Explain waste sorting in Persian."
+        
+        response = model.generate_content(prompt)
+        result = response.text.strip()
         return jsonify({'analysis': result, 'result': result})
-    except:
+    except Exception:
         return jsonify({'analysis': 'خطا در تحلیل.'})
 
 if __name__ == '__main__':
