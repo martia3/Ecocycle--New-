@@ -11,7 +11,7 @@ HF_TOKEN = os.getenv("HF_TOKEN")
 HF_MODEL_URL = "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2"
 
 def call_huggingface(prompt_text):
-    """ارسال درخواست فقط به هاگینگ فیس"""
+    """ارسال درخواست به هاگینگ فیس با مدیریت خطاهای شبکه"""
     if not HF_TOKEN:
         return "خطا: توکن هاگینگ فیس (HF_TOKEN) در تنظیمات رندر تعریف نشده است."
     
@@ -22,14 +22,23 @@ def call_huggingface(prompt_text):
     }
     
     try:
-        response = requests.post(HF_MODEL_URL, headers=headers, json=payload, timeout=20)
+        response = requests.post(HF_MODEL_URL, headers=headers, json=payload, timeout=30)
+        
         if response.status_code == 200:
             result = response.json()
             if isinstance(result, list) and len(result) > 0 and 'generated_text' in result[0]:
                 return result[0]['generated_text'].strip()
             elif isinstance(result, dict) and 'error' in result:
                 return f"خطای هاگینگ فیس: {result['error']}"
-        return f"خطا در ارتباط با سرور هاگینگ فیس. کد وضعیت: {response.status_code}"
+            return "پاسخی از مدل دریافت نشد."
+        
+        elif response.status_code == 503:
+            return "مدل در حال بارگذاری است، لطفاً چند ثانیه صبر کنید و دوباره امتحان کنید."
+        else:
+            return f"خطای سرور (کد: {response.status_code}). لطفا دوباره تلاش کنید."
+
+    except requests.exceptions.ConnectionError:
+        return "خطا در اتصال به شبکه: نمی‌توان به سرور هاگینگ فیس متصل شد. لطفاً دوباره تلاش کنید."
     except Exception as e:
         return f"خطای سیستمی: {str(e)}"
 
@@ -45,7 +54,7 @@ def chat():
         if not user_message:
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
-        prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به زبان فارسی پاسخ بده: {user_message}"
+        prompt = f"You are an eco-friendly assistant. Answer in Persian: {user_message}"
         reply_text = call_huggingface(prompt)
         return jsonify({'response': reply_text, 'reply': reply_text})
     except Exception as e:
@@ -57,21 +66,18 @@ def analyze():
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
         
-        # از آنجایی که مدل متنی هاگینگ فیس عکس مستقیم نمی‌خواند، 
-        # اگر عکسی آپلود شد، یک متن تحلیلی مناسب بر اساس نوع درخواست برمی‌گردانیم
         if file:
             if action == "carbon":
-                prompt_text = "لطفاً درباره ردپای کربن و کاهش انتشار گازهای گلخانه‌ای به زبان فارسی توضیح بده."
+                prompt_text = "Please explain about carbon footprint and how to reduce it in Persian."
             else:
-                prompt_text = "کاربر یک تصویر پسماند آپلود کرده است. لطفاً درباره اصول تفکیک زباله و بازیافت به زبان فارسی راهنمایی کن."
+                prompt_text = "Please provide advice on waste sorting and recycling in Persian."
         else:
-            prompt_text = "تحلیل ردپای کربن و پسماند به زبان فارسی:"
+            prompt_text = "Please provide environmental advice in Persian."
 
         result_text = call_huggingface(prompt_text)
         return jsonify({'analysis': result_text, 'result': result_text})
     except Exception as e:
         return jsonify({'analysis': f'خطا در تحلیل: {str(e)}'})
-
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
