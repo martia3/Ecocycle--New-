@@ -1,4 +1,5 @@
-flask
-gunicorn
-pillow
-huggingface_hub
+    flask
+    google-genai
+    pillow
+    gunicorn
+    requests
