@@ -23,37 +23,52 @@ def encode_image(image_path):
         return base64.b64encode(image_file.read()).decode('utf-8')
 
 def call_gemini_rest(prompt, image_path=None):
-    """تابع اصلی که از پروتکل HTTPS استفاده می‌کند (بدون gRPC)"""
+    """تلاش مجدد در صورت مواجهه با شلوغی سرور گوگل (Error 503)"""
     if not API_KEY:
         return "خطا: API Key تنظیم نشده است."
 
-    # ساخت بدنه درخواست بر اساس استاندارد REST API گوگل
     payload = {
-        "contents": [{
-            "parts": [{"text": prompt}]
-        }]
+        "contents": [{"parts": [{"text": prompt}]}]
     }
 
-    # اگر تصویر وجود داشت، آن را به ساختار درخواست اضافه کن
     if image_path:
         base64_image = encode_image(image_path)
         payload["contents"][0]["parts"].append({
-            "inline_data": {
-                "mime_type": "image/jpeg",
-                "data": base64_image
-            }
+            "inline_data": {"mime_type": "image/jpeg", "data": base64_image}
         })
 
-    try:
-        # ارسال درخواست HTTP POST ساده
-        response = requests.post(GEMINI_URL, json=payload, timeout=25)
-        if response.status_code == 200:
-            data = response.json()
-            return data['candidates'][0]['content']['parts'][0]['text']
-        else:
-            return f"Error from Google: {response.status_code} - {response.text}"
-    except Exception as e:
-        return f"Connection Error: {str(e)}"
+    max_retries = 3  # تا ۳ بار تلاش مجدد می‌کند
+    for attempt in range(max_retries):
+        try:
+            response = requests.post(GEMINI_URL, json=payload, timeout=30)
+            
+            if response.status_code == 200:
+                data = response.json()
+                return data['candidates'][0]['content']['parts'][0]['text']
+            
+            elif response.status_code == 503:
+                # اگر سرور شلوغ بود، صبر کن و دوباره تلاش کن
+                if attempt < max_retries - 1:
+                    time.sleep(2) # ۲ ثانیه صبر برای تلاش بعدی
+                    continue
+                else:
+                    return "در حال حاضر سرورهای گوگل خیلی شلوغ هستند. لطفاً چند لحظه دیگر تلاش کنید."
+            
+            elif response.status_code == 429:
+                return "تعداد درخواست‌ها خیلی زیاد است. کمی صبر کنید."
+            else:
+                return f"خطای سرور گوگل (کد {response.status_code})."
+                
+        except requests.exceptions.Timeout:
+            if attempt < max_retries - 1:
+                time.sleep(2)
+                continue
+            return "زمان پاسخگویی سرور طولانی شد. لطفاً دوباره امتحان کنید."
+        except Exception as e:
+            return f"خطای غیرمنتظره: {str(e)}"
+            
+    return "خطای ناشناخته در شبکه."
+
 
 @app.route('/')
 def index():
