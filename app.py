@@ -22,8 +22,11 @@ def call_gemini_rest(prompt, image_path=None):
     if not API_KEY:
         return "خطا: کلید API تنظیم نشده است."
 
+    # اضافه کردن دستور سرعت و پاسخ کوتاه به پرامپت برای دریافت پاسخ آنی
+    optimized_prompt = f"پاسخ بسیار کوتاه، مفید، سریع و به زبان فارسی بده: {prompt}"
+
     payload = {
-        "contents": [{"parts": [{"text": prompt}]}]
+        "contents": [{"parts": [{"text": optimized_prompt}]}]
     }
 
     if image_path:
@@ -33,21 +36,21 @@ def call_gemini_rest(prompt, image_path=None):
         })
 
     try:
-        # تایم‌اوت ۲۵ ثانیه تا زیر سقف گانیتور بماند و کرش نکند
-        response = requests.post(GEMINI_URL, json=payload, timeout=25)
+        # تایم‌اوت مناسب برای سرعت بالا
+        response = requests.post(GEMINI_URL, json=payload, timeout=20)
         
         if response.status_code == 200:
             data = response.json()
             return data['candidates'][0]['content']['parts'][0]['text'].strip()
         elif response.status_code == 503:
-            return "سرورهای گوگل موقتاً شلوغ هستند. لطفاً دوباره تلاش کنید."
+            return "سرور شلوغ است. لطفاً دوباره تلاش کنید."
         else:
-            return f"خطای ارتباط با هوش مصنوعی (کد: {response.status_code})"
+            return f"خطا در ارتباط (کد: {response.status_code})"
             
     except requests.exceptions.Timeout:
-        return "زمان پاسخگویی طولانی شد. لطفاً تصویر کوچک‌تر یا متن کوتاه‌تری بفرستید."
-    except Exception as e:
-        return "خطای ارتباطی رخ داد. لطفاً دوباره تلاش کنید."
+        return "پاسخ طولانی شد. لطفاً دوباره امتحان کنید."
+    except Exception:
+        return "خطای ارتباطی رخ داد."
 
 @app.route('/')
 def index():
@@ -61,10 +64,10 @@ def chat():
         if not user_message:
             return jsonify({'reply': 'لطفاً پیامی بنویسید.'})
 
-        reply = call_gemini_rest(f"به فارسی روان پاسخ بده: {user_message}")
+        reply = call_gemini_rest(user_message)
         return jsonify({'reply': reply})
     except Exception:
-        return jsonify({'reply': 'خطا در پردازش پیام.'})
+        return jsonify({'reply': 'خطا در پردازش.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -77,7 +80,7 @@ def analyze():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        result = call_gemini_rest("این تصویر را برای بازیافت تحلیل کن و به فارسی بگو: 1. شیء چیست؟ 2. کاربرد؟ 3. مواد سازنده؟ 4. پیشنهاد بازیافت.", filepath)
+        result = call_gemini_rest("این تصویر را برای بازیافت تحلیل کن: ۱. نام شیء ۲. مواد سازنده ۳. پیشنهاد بازیافت (خیلی خلاصه).", filepath)
         return jsonify({'result': result})
     except Exception:
         return jsonify({'result': 'خطا در پردازش تصویر.'})
@@ -96,10 +99,10 @@ def carbon():
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
         file.save(filepath)
 
-        result = call_gemini_rest("میزان ردپای کربن این پسماند را با واحد مربوطه به زبان فارسی و با دقت بالا اعلام کن.", filepath)
+        result = call_gemini_rest("میزان ردپای کربن این پسماند را به صورت تخمینی و خیلی خلاصه اعلام کن.", filepath)
         return jsonify({'result': result})
     except Exception:
-        return jsonify({'result': 'خطا در محاسبه کربن.'})
+        return jsonify({'result': 'خطا در محاسبه.'})
     finally:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
