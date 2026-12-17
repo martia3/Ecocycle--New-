@@ -1,4 +1,5 @@
 flask
-google-genai
+werkzeug
 gunicorn
+requests
 Pillow
