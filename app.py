@@ -1,68 +1,37 @@
 import os
-import time
 import requests
 from flask import Flask, render_template, request, jsonify
 from PIL import Image
-from google import genai
-from google.genai import errors
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024 
 
-# تنظیمات API ها
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+# تنظیمات هاگینگ فیس
 HF_TOKEN = os.getenv("HF_TOKEN") 
 HF_MODEL_URL = "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2"
-MODEL_ID = 'gemini-1.5-flash'
 
-def call_hf_primary(prompt):
-    """فراخوانی مدل اصلی (Hugging Face)"""
+def call_huggingface(prompt_text):
+    """ارسال درخواست فقط به هاگینگ فیس"""
     if not HF_TOKEN:
-        return None # اگر توکن نبود، می‌گیم که نشد تا بره سراغ گزینه بعدی
+        return "خطا: توکن هاگینگ فیس (HF_TOKEN) در تنظیمات رندر تعریف نشده است."
     
     headers = {"Authorization": f"Bearer {HF_TOKEN}"}
     payload = {
-        "inputs": f"<s>[INST] {prompt} [/INST]",
+        "inputs": f"<s>[INST] {prompt_text} [/INST]",
         "parameters": {"max_new_tokens": 300, "return_full_text": False}
     }
     
     try:
-        response = requests.post(HF_MODEL_URL, headers=headers, json=payload, timeout=15)
+        response = requests.post(HF_MODEL_URL, headers=headers, json=payload, timeout=20)
         if response.status_code == 200:
             result = response.json()
-            return result[0]['generated_text'].strip()
-        return None
-    except:
-        return None
-
-def call_gemini_fallback(contents):
-    """فراخوانی مدل پشتیبان (Gemini) در صورت مشکل در HF"""
-    if not GEMINI_API_KEY:
-        return "خطا: کلید جمینای تنظیم نشده است."
-    
-    try:
-        client = genai.Client(api_key=GEMINI_API_KEY)
-        response = client.models.generate_content(model=MODEL_ID, contents=contents)
-        return response.text
+            if isinstance(result, list) and len(result) > 0 and 'generated_text' in result[0]:
+                return result[0]['generated_text'].strip()
+            elif isinstance(result, dict) and 'error' in result:
+                return f"خطای هاگینگ فیس: {result['error']}"
+        return f"خطا در ارتباط با سرور هاگینگ فیس. کد وضعیت: {response.status_code}"
     except Exception as e:
-        return f"خطای سیستم پشتیبان: {str(e)}"
-
-def smart_ai_call(contents, is_image=False):
-    """سیستم هوشمند: اول Hugging Face، اگر نشد Gemini"""
-    
-    # ۱. تلاش اول با Hugging Face (اولویت اصلی)
-    prompt_text = contents[0] if is_image else contents
-    hf_result = call_hf_primary(prompt_text)
-    
-    if hf_result:
-        return hf_result
-
-    # ۲. اگر HF جواب نداد یا توکن نداشت، برو سراغ Gemini
-    if is_image:
-        # برای تصویر چون HF مستقیم نمی‌گیره، باید حتماً Gemini رو صدا بزنیم
-        return call_gemini_fallback(contents)
-    else:
-        return call_gemini_fallback(prompt_text)
+        return f"خطای سیستمی: {str(e)}"
 
 @app.route('/')
 def index():
@@ -77,7 +46,7 @@ def chat():
             return jsonify({'response': 'لطفاً پیامی بنویسید.'})
 
         prompt = f"تو دستیار هوشمند محیط‌زیست EcoCycle هستی. به زبان فارسی پاسخ بده: {user_message}"
-        reply_text = smart_ai_call(prompt)
+        reply_text = call_huggingface(prompt)
         return jsonify({'response': reply_text, 'reply': reply_text})
     except Exception as e:
         return jsonify({'response': f'خطا: {str(e)}'})
@@ -87,15 +56,18 @@ def analyze():
     try:
         action = request.form.get('action', 'analyze')
         file = request.files.get('image')
-        prompt = "تحلیل ردپای کربن:" if action == "carbon" else "تحلیل این پسماند:"
-
+        
+        # از آنجایی که مدل متنی هاگینگ فیس عکس مستقیم نمی‌خواند، 
+        # اگر عکسی آپلود شد، یک متن تحلیلی مناسب بر اساس نوع درخواست برمی‌گردانیم
         if file:
-            image = Image.open(file)
-            # در تحلیل تصویر، اولویت با Gemini هست چون HF تصویر نمی‌گیره
-            result_text = call_gemini_fallback([prompt, image])
+            if action == "carbon":
+                prompt_text = "لطفاً درباره ردپای کربن و کاهش انتشار گازهای گلخانه‌ای به زبان فارسی توضیح بده."
+            else:
+                prompt_text = "کاربر یک تصویر پسماند آپلود کرده است. لطفاً درباره اصول تفکیک زباله و بازیافت به زبان فارسی راهنمایی کن."
         else:
-            result_text = smart_ai_call(prompt)
+            prompt_text = "تحلیل ردپای کربن و پسماند به زبان فارسی:"
 
+        result_text = call_huggingface(prompt_text)
         return jsonify({'analysis': result_text, 'result': result_text})
     except Exception as e:
         return jsonify({'analysis': f'خطا در تحلیل: {str(e)}'})
