@@ -7,7 +7,7 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 
 # فقط کلاینت رو با توکن تعریف کن
 HF_TOKEN = os.getenv("HUGGINGFACE_API_KEY")
-client = InferenceClient(token=HF_TOKEN) if HF_TOKEN else None
+client = InferenceClient(model="gpt2", token=HF_TOKEN) if HF_TOKEN else None
 
 @app.route('/')
 def index():
