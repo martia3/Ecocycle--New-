@@ -8,7 +8,7 @@ app.config['MAX_CONTENT_LENGTH'] = 30 * 1024 * 1024
 
 # تنظیمات هاگینگ فیس
 HF_TOKEN = os.getenv("HF_TOKEN") 
-HF_MODEL_URL = "https://api-inference.huggingface.co/models/mistralai/Mistral-7B-Instruct-v0.2"
+HF_MODEL_URL = "https://api-inference.huggingface.co/models/gpt2"
 
 def call_huggingface(prompt_text):
     """ارسال درخواست به هاگینگ فیس با مدیریت خطاهای شبکه"""
