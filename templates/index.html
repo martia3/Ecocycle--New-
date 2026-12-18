@@ -190,17 +190,21 @@
 <script>
   const $ = id => document.getElementById(id);
   const historyBox = $("historyBox");
+  
   function appendHistory(text) {
     const time = new Date().toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit' });
     historyBox.textContent += `\n[${time}] ${text}`;
     historyBox.scrollTop = historyBox.scrollHeight;
   }
+
+  // مدیریت موضوعات (Topics)
   const topics = [
     "بازیافت پلاستیک", "بازیافت کاغذ", "بازیافت شیشه", "بازیافت آلومینیوم", "بازیافت فلزات",
     "پسماند الکترونیکی", "بازیافت باتری", "بازیافت پارچه", "کمپوست خانگی", "کاهش دورریز غذا",
     "پلاستیک یک‌بارمصرف", "تفکیک از مبدأ", "مدیریت روغن خوراکی", "بازیافت چوب", "لاستیک خودرو",
     "لوازم روشنایی", "آلودگی اقیانوس‌ها", "اقتصاد چرخشی", "انرژی پاک", "ردپای کربن"
   ];
+
   const topicListContainer = $("topicList");
   topics.forEach((top, index) => {
     const card = document.createElement("div");
@@ -221,6 +225,7 @@
     topicListContainer.appendChild(card);
   });
 
+  // مدیریت دوربین و عکس
   let mediaStream = null;
   let currentZoom = 1;
   const videoElem = $("cameraVideo");
@@ -295,7 +300,7 @@
     appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
   };
 
-  // تابع کمکی برای ارسال فرم (شامل عکس)
+  // تحلیل تصویر و کربن
   async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
@@ -307,8 +312,8 @@
     // اگر عکس از گالری است
     if (imageUploader.files[0]) {
       formData.append('image', imageUploader.files[0]);
-    } 
-    // اگر عکس از دوربین است
+    }
+    // اگر عکس از دوربین گرفته شده است
     else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
       const blob = await (await fetch(previewElem.src)).blob();
       formData.append('image', blob, 'capture.jpg');
@@ -317,11 +322,10 @@
     try {
       const res = await fetch('/analyze', {
         method: 'POST',
-        body: formData // استفاده از FormData به جای JSON برای ارسال فایل
+        body: formData
       });
       const data = await res.json();
 
-      // بررسی خطای سهمیه گوگل
       if (data.error && data.error.includes("429")) {
         resultDiv.textContent = "سهمیه رایگان روزانه شما تمام شده است. لطفا فردا دوباره تلاش کنید.";
         appendHistory("خطا: سهمیه گوگل تمام شده است.");
@@ -340,6 +344,7 @@
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
   $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
+  // سیستم چت (Chat)
   async function sendChat() {
     const text = $("chatInput").value.trim();
     if (!text) return;
@@ -360,7 +365,6 @@
       });
       const data = await res.json();
 
-      // مدیریت خطای سهمیه در چت
       if (data.error && data.error.includes("429")) {
         throw new Error("429");
       }
@@ -387,33 +391,56 @@
   $("sendChatBtn").onclick = sendChat;
   $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
 
+  // بخش میکروفون و تبدیل گفتار به متن (Voice Recognition)
   let recognition = null;
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     recognition = new SpeechRecognition();
-    recognition.lang = 'fa-IR';
+    recognition.lang = 'fa-IR'; // تنظیم روی فارسی
     recognition.interimResults = false;
+
     recognition.onresult = event => {
       const speechToText = event.results[0][0].transcript;
-      $("chatInput").value = speechToText;
+      $("chatInput").value = speechToText; // متن فارسی در کادر قرار می‌گیرد
       $("voiceBar").classList.remove("active");
       appendHistory("تشخیص گفتار صوتی: " + speechToText);
-      sendChat();
+      
+      // ارسال خودکار پیام بعد از تشخیص کامل صدا
+      setTimeout(() => {
+        sendChat();
+      }, 500);
     };
-    recognition.onerror = () => { $("voiceBar").classList.remove("active"); alert("خطا در ضبط صدا یا عدم دسترسی به میکروفون."); };
-    recognition.onend = () => { $("voiceBar").classList.remove("active"); };
+
+    recognition.onerror = () => { 
+      $("voiceBar").classList.remove("active"); 
+      alert("خطا در ضبط صدا یا عدم دسترسی به میکروفون."); 
+    };
+    
+    recognition.onend = () => { 
+      $("voiceBar").classList.remove("active"); 
+    };
   }
 
   $("startVoice").onclick = () => {
-    if (!recognition) { alert("مرورگر شما از تبدیل گفتار به متن پشتیبانی نمی‌کند."); return; }
+    if (!recognition) { 
+      alert("مرورگر شما از تبدیل گفتار به متن پشتیبانی نمی‌کند."); 
+      return; 
+    }
     try {
       recognition.start();
-      $("voiceBar").classList.add("active");
+      $("voiceBar").classList.add("active"); // نمایش وضعیت فعال بودن میکروفون
       appendHistory("میکروفون فعال شد و در حال گوش دادن است...");
-    } catch (e) { $("voiceBar").classList.remove("active"); recognition.stop(); }
+    } catch (e) { 
+      $("voiceBar").classList.remove("active"); 
+    }
   };
-  $("stopVoice").onclick = () => { if (recognition) recognition.stop(); $("voiceBar").classList.remove("active"); };
 
+  $("stopVoice").onclick = () => { 
+    if (recognition) recognition.stop(); 
+    $("voiceBar").classList.remove("active"); 
+  };
+
+  // سایر کنترل‌ها
   $("guideToggleBtn").onclick = () => {
     const g = $("guideText");
     g.style.display = g.style.display === "block" ? "none" : "block";
