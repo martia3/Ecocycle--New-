@@ -3,54 +3,35 @@ from flask import Flask, render_template, request, jsonify
 from google import genai
 from PIL import Image
 import io
-import time
 
 app = Flask(__name__)
 
-# تنظیم کلید API و کلاینت گوگل جنرتیو AI
+# تنظیم کلاینت گوگل جنرتیو AI با مدل gemini-3.5-flash
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# روت چت متنی
-# روت چت اصلاح شده برای جلوگیری از Timeout (بدون تغییر در ساختار بقیه کدها)
+# روت چت متنی (پاسخ یکجا و کامل)
 @app.route('/chat', methods=['POST'])
 def chat():
-    def generate():
-        max_retries = 3  # حداکثر ۳ بار تلاش مجدد
-        retry_count = 0
-        
-        while retry_count < max_retries:
-            try:
-                data = request.get_json()
-                user_message = data.get('message', '')
-                
-                responses = client.models.generate_content(
-                    model='gemini-3.5-flash',
-                    contents=user_message,
-                    config={'stream': True}
-                )
+    try:
+        data = request.get_json()
+        user_message = data.get('message', '')
+        if not user_message:
+            return jsonify({'response': 'پیامی ارسال نشده است.'}), 400
 
-                for chunk in responses:
-                    if chunk.text:
-                        yield chunk.text
-                return # اگر با موفقیت تموم شد، از حلقه خارج شو
+        response = client.models.generate_content(
+            model='gemini-3.5-flash',
+            contents=user_message
+        )
+        return jsonify({'response': response.text})
+    except Exception as e:
+        print(f"Error in chat: {e}")
+        return jsonify({'response': 'خطا در ارتباط با سرور یا پایان سهمیه.'}), 500
 
-            except Exception as e:
-                if "503" in str(e) or "UNAVAILABLE" in str(e):
-                    retry_count += 1
-                    print(f"گوگل شلوغه، تلاش مجدد شماره {retry_count}...")
-                    time.sleep(2)  # ۲ ثانیه صبر کن و دوباره تلاش کن
-                else:
-                    yield f"خطای غیرمنتظره: {str(e)}"
-                    return
-        
-        yield "گوگل فعلاً خیلی شلوغه، لطفاً چند لحظه دیگه امتحان کن."
-
-    return Response(generate(), mimetype='text/event-stream')
-# روت تحلیل شئ (شامل نام، جنس، کاربرد و بازیافت)
+# روت تحلیل شئ (دکمه تحلیل شئ)
 @app.route('/analyze', methods=['POST'])
 def analyze_object():
     try:
@@ -78,7 +59,7 @@ def analyze_object():
         print(f"Error in analyze: {e}")
         return jsonify({'result': 'خطا در ارتباط با سرور یا پردازش تصویر.'}), 500
 
-# روت محاسبه کربن
+# روت محاسبه کربن (دکمه محاسبه کربن)
 @app.route('/carbon', methods=['POST'])
 def carbon_calculation():
     try:
@@ -100,8 +81,7 @@ def carbon_calculation():
             contents=[prompt, image]
         )
         
-        full_text = response.text.strip()
-        return jsonify({'result': full_text})
+        return jsonify({'result': response.text.strip()})
     except Exception as e:
         print(f"Error in carbon: {e}")
         return jsonify({'result': 'خطا در محاسبه کربن.'}), 500

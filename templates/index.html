@@ -300,147 +300,92 @@
     appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
   };
 
-  // --- بخش اصلی: مدیریت تحلیل تصویر و کربن (اصلاح شده) ---
+  // تحلیل تصویر و کربن
+  // تحلیل تصویر و کربن (بر اساس دکمه‌ای که کلیک شده)
+  async function sendAnalysisRequest(actionType) {
+    const resultDiv = $("analysisResult");
+    resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
+    appendHistory(`درخواست ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'} ارسال شد.`);
 
-  async function getFormData() {
     const formData = new FormData();
+    
+    // اگر عکس از گالری است
     if (imageUploader.files[0]) {
       formData.append('image', imageUploader.files[0]);
-    } else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
+    }
+    // اگر عکس از دوربین گرفته شده است
+    else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
       const blob = await (await fetch(previewElem.src)).blob();
       formData.append('image', blob, 'capture.jpg');
     } else {
-      alert("لطفاً ابتدا یک تصویر انتخاب کنید یا عکس بگیرید.");
-      return null;
+      resultDiv.textContent = "لطفاً ابتدا یک تصویر آپلود کنید یا عکس بگیرید.";
+      return;
     }
-    return formData;
-  }
 
-  // تابع عمومی برای مدیریت درخواست‌های تصویر
-  async function sendImageRequest(type) {
-    const resultDiv = $("analysisResult");
-    const actionName = (type === 'carbon') ? "محاسبه کربن" : "تحلیل شئ";
-    resultDiv.textContent = `در حال ${actionName}...`;
-    appendHistory(`درخواست ${actionName} ارسال شد.`);
-
-    const formData = await getFormData();
-    if (!formData) return;
-
-    // اضافه کردن نوع درخواست به FormData برای اینکه پایتون بفهمه چی باید انجام بده
-    formData.append('action_type', type); 
+    // تعیین آدرس سرور بر اساس دکمه فشرده شده (analyze یا carbon)
+    const endpoint = actionType === 'carbon' ? '/carbon' : '/analyze';
 
     try {
-      // اگر کربن بود بره به /carbon، اگر تحلیل بود بره به /analyze
-      const endpoint = (type === 'carbon') ? '/carbon' : '/analyze';
-      
       const res = await fetch(endpoint, {
         method: 'POST',
         body: formData
       });
       const data = await res.json();
 
-      if (data.result && data.result.includes("429")) {
-        resultDiv.textContent = "سهمیه تمام شده است. فردا دوباره بیایید! 🌱";
-        appendHistory("خطا: سهمیه تمام شده.");
-        return;
-      }
-
-      resultDiv.textContent = data.result || "دریافت نشد.";
-      appendHistory(`نتیجه ${actionName}: ${data.result}`);
+      const resultText = data.result || "عملیات با موفقیت انجام شد.";
+      resultDiv.textContent = resultText;
+      appendHistory("نتیجه:\n" + resultText);
     } catch (e) {
       resultDiv.textContent = "خطا در ارتباط با سرور.";
-      appendHistory(`خطا در ${actionName}.`);
+      appendHistory("خطای اتصال در بخش پردازش تصویر.");
     }
   }
-
-  // اتصال دکمه‌ها به تابع جدید
-  $("analyzeObjBtn").onclick = () => sendImageRequest('analyze');
-  $("carbonBtn").onclick = () => sendImageRequest('carbon');
-
-  // --- سیستم چت (Chat) ---
-async function sendChat() {
-    const text = $("chatInput").value.trim();
-    if (!text) return;
-    $("chatInput").value = "";
-    
-    const box = $("chatMessages");
-    
-    // ۱. نمایش پیام کاربر
-    const userMsg = document.createElement("div");
-    userMsg.className = "msg user";
-    userMsg.textContent = "کاربر: " + text;
-    box.appendChild(userMsg);
-    box.scrollTop = box.scrollHeight;
-    appendHistory("سوال کاربر: " + text);
-
-    // ۲. آماده‌سازی ظرف برای پاسخ ربات (تا بتونیم تکه تکه توش بنویسیم)
-    const botMsg = document.createElement("div");
-    botMsg.className = "msg bot";
-    botMsg.textContent = "ربات: "; 
-    box.appendChild(botMsg);
-    box.scrollTop = box.scrollHeight;
-
-    try {
-        const response = await fetch('/chat', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ message: text })
-        });
-
-        if (!response.ok) throw new Error("خطا در ارتباط");
-
-        // ۳. خواندن استریم (این بخش اصلی برای جلوگیری از Timeout هست)
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            
-            const chunk = decoder.decode(value, { stream: true });
-            botMsg.textContent += chunk; // اضافه کردن تکه به تکه متن به ظرف ربات
-            box.scrollTop = box.scrollHeight; // اسکرول خودکار
-        }
-    } catch (error) {
-        botMsg.textContent = "خطا در دریافت پاسخ از سرور.";
-        console.error(error);
-    }
-}
 
   $("sendChatBtn").onclick = sendChat;
   $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
 
-  // مدیریت میکروفون
+  // بخش میکروفون و تبدیل گفتار به متن (Voice Recognition)
   let recognition = null;
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     recognition = new SpeechRecognition();
-    recognition.lang = 'fa-IR';
+    recognition.lang = 'fa-IR'; // تنظیم روی فارسی
     recognition.interimResults = false;
 
     recognition.onresult = event => {
       const speechToText = event.results[0][0].transcript;
-      $("chatInput").value = speechToText;
+      $("chatInput").value = speechToText; // متن فارسی در کادر قرار می‌گیرد
       $("voiceBar").classList.remove("active");
       appendHistory("تشخیص گفتار صوتی: " + speechToText);
-      setTimeout(() => { sendChat(); }, 500);
+      
+      // ارسال خودکار پیام بعد از تشخیص کامل صدا
+      setTimeout(() => {
+        sendChat();
+      }, 500);
     };
 
     recognition.onerror = () => { 
       $("voiceBar").classList.remove("active"); 
-      alert("خطا در ضبط صدا."); 
+      alert("خطا در ضبط صدا یا عدم دسترسی به میکروفون."); 
     };
     
-    recognition.onend = () => { $("voiceBar").classList.remove("active"); };
+    recognition.onend = () => { 
+      $("voiceBar").classList.remove("active"); 
+    };
   }
 
   $("startVoice").onclick = () => {
-    if (!recognition) { alert("مرورگر شما پشتیبانی نمی‌کند."); return; }
+    if (!recognition) { 
+      alert("مرورگر شما از تبدیل گفتار به متن پشتیبانی نمی‌کند."); 
+      return; 
+    }
     try {
       recognition.start();
-      $("voiceBar").classList.add("active");
-      appendHistory("میکروفون فعال شد...");
-    } catch (e) { $("voiceBar").classList.remove("active"); }
+      $("voiceBar").classList.add("active"); // نمایش وضعیت فعال بودن میکروفون
+      appendHistory("میکروفون فعال شد و در حال گوش دادن است...");
+    } catch (e) { 
+      $("voiceBar").classList.remove("active"); 
+    }
   };
 
   $("stopVoice").onclick = () => { 
@@ -454,7 +399,9 @@ async function sendChat() {
     g.style.display = g.style.display === "block" ? "none" : "block";
   };
 
-  $("clearHistoryBtn").onclick = () => { historyBox.textContent = "تاریخچه پاک شد."; };
+  $("clearHistoryBtn").onclick = () => {
+    historyBox.textContent = "تاریخچه پاک شد.";
+  };
 
   $("downloadPdfBtn").onclick = () => {
     const textData = historyBox.textContent;
