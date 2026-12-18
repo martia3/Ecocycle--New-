@@ -3,6 +3,7 @@ from flask import Flask, render_template, request, jsonify
 from google import genai
 from PIL import Image
 import io
+import time
 
 app = Flask(__name__)
 
@@ -18,28 +19,37 @@ def index():
 @app.route('/chat', methods=['POST'])
 def chat():
     def generate():
-        try:
-            data = request.get_json()
-            user_message = data.get('message', '')
-            if not user_message:
-                yield "خطا: پیامی ارسال نشده است."
-                return
+        max_retries = 3  # حداکثر ۳ بار تلاش مجدد
+        retry_count = 0
+        
+        while retry_count < max_retries:
+            try:
+                data = request.get_json()
+                user_message = data.get('message', '')
+                
+                responses = client.models.generate_content(
+                    model='gemini-3.5-flash',
+                    contents=user_message,
+                    config={'stream': True}
+                )
 
-            # استفاده از stream برای جلوگیری از قطع شدن اتصال توسط Gunicorn
-            responses = client.models.generate_content(
-                model='gemini-3.5-flash',
-                contents=user_message,
-                config={'stream': True} 
-            )
+                for chunk in responses:
+                    if chunk.text:
+                        yield chunk.text
+                return # اگر با موفقیت تموم شد، از حلقه خارج شو
 
-            for chunk in responses:
-                if chunk.text:
-                    yield chunk.text
-        except Exception as e:
-            yield f"خطا در سرور: {str(e)}"
+            except Exception as e:
+                if "503" in str(e) or "UNAVAILABLE" in str(e):
+                    retry_count += 1
+                    print(f"گوگل شلوغه، تلاش مجدد شماره {retry_count}...")
+                    time.sleep(2)  # ۲ ثانیه صبر کن و دوباره تلاش کن
+                else:
+                    yield f"خطای غیرمنتظره: {str(e)}"
+                    return
+        
+        yield "گوگل فعلاً خیلی شلوغه، لطفاً چند لحظه دیگه امتحان کن."
 
-    return Response(generate(), mimetype='text/plain')
-
+    return Response(generate(), mimetype='text/event-stream')
 # روت تحلیل شئ (شامل نام، جنس، کاربرد و بازیافت)
 @app.route('/analyze', methods=['POST'])
 def analyze_object():
