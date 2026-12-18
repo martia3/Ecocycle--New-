@@ -118,4 +118,5 @@ def carbon():
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
 
-
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000)
