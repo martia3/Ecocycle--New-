@@ -2,89 +2,121 @@ import os
 from flask import Flask, render_template, request, jsonify
 from google import genai
 from PIL import Image
-import io
 
 app = Flask(__name__)
 
-# تنظیم کلاینت گوگل جنرتیو AI با مدل gemini-3.5-flash
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+# --- تنظیمات کلید و کلاینت گوگل ---
+API_KEY = os.getenv("GEMINI_API_KEY")
+
+# استفاده از کتابخانه رسمی گوگل و مدل درخواست شده (بدون تغییر)
+client = genai.Client(api_key=API_KEY)
+MODEL_ID = "gemini-3.5-flash"
+
+UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
+os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+app.config['MAX_CONTENT_LENGTH'] = 15 * 1024 * 1024
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# روت چت متنی (پاسخ یکجا و کامل)
+# --- بخش چت متنی (سریع و دوستانه) ---
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
-        data = request.get_json()
-        user_message = data.get('message', '')
-        if not user_message:
-            return jsonify({'response': 'پیامی ارسال نشده است.'}), 400
+        data = request.get_json() if request.is_json else request.form
+        user_msg = data.get('message', '').strip()
+        
+        if not user_msg:
+            return jsonify({'reply': 'لطفاً پیامی بنویسید.'})
 
+        # پرامپت با تأکید بر سرعت بالا
         response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=user_message
+            model=MODEL_ID,
+            contents=f"Respond extremely fast, short and in Persian: {user_msg}"
         )
-        return jsonify({'response': response.text})
-    except Exception as e:
-        print(f"Error in chat: {e}")
-        return jsonify({'response': 'خطا در ارتباط با سرور یا پایان سهمیه.'}), 500
+        
+        return jsonify({'reply': response.text.strip()})
 
-# روت تحلیل شئ (دکمه تحلیل شئ)
+    except Exception as e:
+        err = str(e)
+        if "429" in err or "quota" in err.lower():
+            return jsonify({'reply': 'سهمیه استفاده رایگان امروز به پایان رسیده است! لطفاً فردا دوباره امتحان کنید. 🌿'})
+        else:
+            return jsonify({'reply': 'سیستم در حال حاضر کمی شلوغ است. لطفاً چند لحظه دیگر تلاش کنید.'})
+
+# --- تحلیل تصویر (۴ سوال اصلی و مجزا) ---
 @app.route('/analyze', methods=['POST'])
-def analyze_object():
+def analyze():
+    filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'تصویری ارسال نشده است.'}), 400
+            return jsonify({'result': 'فایل تصویری ارسال نشده است.'})
         
         file = request.files['image']
-        img_bytes = file.read()
-        image = Image.open(io.BytesIO(img_bytes))
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
+        file.save(filepath)
 
-        prompt = """
-        این شیء را به‌دقت تحلیل کن و موارد زیر را به صورت واضح و ساختاریافته بنویس:
-        ۱. نام شیء و جنس آن چیست؟
-        ۲. کاربرد اصلی آن چیست؟
-        ۳. تأثیر آن بر محیط زیست چگونه است؟
-        ۴. روش صحیح بازیافت یا دفع آن چیست؟
-        """
+        img = Image.open(filepath)
+
+        # پرامپت کاملاً مشخص برای ۴ سوال تحلیل تصویر
+        prompt = (
+            "خیلی سریع و کوتاه به این ۴ سوال پاسخ بده:\n"
+            "1- این شئ چیست؟\n"
+            "2- از چه موادی ساخته شده است؟\n"
+            "3- کاربرد آن چیست؟\n"
+            "4- چگونه بازیافت می‌شود؟"
+        )
 
         response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=[prompt, image]
+            model=MODEL_ID,
+            contents=[img, prompt]
         )
-        return jsonify({'result': response.text})
-    except Exception as e:
-        print(f"Error in analyze: {e}")
-        return jsonify({'result': 'خطا در ارتباط با سرور یا پردازش تصویر.'}), 500
 
-# روت محاسبه کربن (دکمه محاسبه کربن)
-@app.route('/carbon', methods=['POST'])
-def carbon_calculation():
-    try:
-        if 'image' not in request.files:
-            return jsonify({'result': 'تصویری ارسال نشده است.'}), 400
-        
-        file = request.files['image']
-        img_bytes = file.read()
-        image = Image.open(io.BytesIO(img_bytes))
-
-        prompt = """
-        با توجه به تصویر این شیء، ردپای کربن (Carbon Footprint) آن را تخمین بزن.
-        لطفاً ابتدا یک تحلیل کوتاه درباره وزن، جنس و فرآیند ساخت آن داشته باش، 
-        و حتماً در **خط آخر** مقدار عددی تخمینی را به کیلوگرم CO2e (مثلاً: 0.12 kg CO2e) به صورت دقیق و متناسب با خود شیء بنویس.
-        """
-
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=[prompt, image]
-        )
-        
         return jsonify({'result': response.text.strip()})
+
     except Exception as e:
-        print(f"Error in carbon: {e}")
-        return jsonify({'result': 'خطا در محاسبه کربن.'}), 500
+        err = str(e)
+        if "429" in err or "quota" in err.lower():
+            return jsonify({'result': 'سهمیه تحلیل تصویر برای امروز تمام شده است. لطفاً فردا مراجعه کنید! ♻️'})
+        return jsonify({'result': 'پردازش تصویر زمان زیادی برد یا با خطا مواجه شد. لطفاً دوباره تلاش کنید.'})
+    finally:
+        if filepath and os.path.exists(filepath):
+            os.remove(filepath)
+
+# --- محاسبه کربن (فقط میزان کربن و کاملاً مجزا از تحلیل) ---
+@app.route('/carbon', methods=['POST'])
+def carbon():
+    filepath = None
+    try:
+        if 'image' not in request.files:
+            return jsonify({'result': 'فایل تصویری ارسال نشده است.'})
+        
+        file = request.files['image']
+        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
+        file.save(filepath)
+
+        img = Image.open(filepath)
+
+        # پرامپت اختصاصی و سخت‌گیرانه برای اینکه فقط میزان کربن را بگوید
+        prompt = "فقط و فقط میزان ردپای کربن حاصل از این پسماند را به صورت عدد و واحد (مثلاً 0.5 کیلوگرم CO2) به فارسی بنویس. هیچ توضیح اضافه یا متن دیگری نده."
+
+        response = client.models.generate_content(
+            model=MODEL_ID,
+            contents=[img, prompt]
+        )
+
+        return jsonify({'result': response.text.strip()})
+
+    except Exception as e:
+        err = str(e)
+        if "429" in err or "quota" in err.lower():
+            return jsonify({'result': 'سهمیه محاسبه کربن تمام شده است. فردا منتظرتان هستیم! 🌱'})
+        return jsonify({'result': 'محاسبه ردپای کربن با خطا مواجه شد. لطفاً دوباره تلاش کنید.'})
+    finally:
+        if filepath and os.path.exists(filepath):
+            os.remove(filepath)
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host='0.0.0.0', port=5000)
