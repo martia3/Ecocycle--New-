@@ -1,145 +1,151 @@
 import os
 import json
 import requests
-import base64
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
 
-# تنظیمات اصلی
+# --- تنظیمات ---
+# حتماً مطمئن شو در تنظیمات Render، متغیر GEMINI_API_KEY رو درست ست کردی
 API_KEY = os.getenv("GEMINI_API_KEY")
-MODEL_NAME = "gemini-1.5-flash" # مدل پایدارتر و سریع‌تر
+MODEL_NAME = "gemini-1.5-flash" 
 
-# مدیریت پوشه آپلود (در رندر از /tmp استفاده میکنیم)
+# پوشه آپلود
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
 app.config['MAX_CONTENT_LENGTH'] = 15 * 1024 * 1024
 
-def encode_image(image_path):
-    with open(image_path, "rb") as image_file:
-        return base64.b64encode(image_file.read()).decode('utf-8')
+def call_gemini_api(payload, timeout=45):
+    """تابع اصلی برای ارتباط با گوگل با مدیریت خطای دقیق"""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
+    headers = {'Content-Type': 'application/json'}
+    
+    try:
+        response = requests.post(url, json=payload, headers=headers, timeout=timeout)
+        
+        if response.status_code == 200:
+            return {"success": True, "data": response.json()}
+        elif response.status_code == 400:
+            return {"success": False, "error": "درخواست اشتباه است (احتمالاً ساختار Payload مشکل دارد)."}
+        elif response.status_code == 401:
+            return {"success": False, "error": "کلید API نامعتبر است. لطفاً API Key را چک کنید."}
+        elif response.status_code == 403:
+            return {"success": False, "error": "دسترسی ممنوع شده (احتمالاً مشکل از آی‌پی یا محدودیت گوگل است)."}
+        elif response.status_code == 404:
+            return {"success": False, "error": "مدل یا آدرس API پیدا نشد (404)."}
+        elif response.status_code == 429:
+            return {"success": False, "error": "خیلی سریع درخواست فرستادی! کمی صبر کن (Rate Limit)."}
+        else:
+            return {"success": False, "error": f"خطای ناشناخته از سمت گوگل: {response.status_code}"}
+            
+    except requests.exceptions.Timeout:
+        return {"success": False, "error": "زمان پاسخ‌دهی گوگل خیلی طول کشید (Timeout)."}
+    except Exception as e:
+        return {"success": False, "error": f"خطای داخلی سیستم: {str(e)}"}
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# --- بخش چت (متنی) ---
+# --- چت متنی ---
 @app.route('/chat', methods=['POST'])
 def chat():
-    try:
-        data = request.get_json() if request.is_json else request.form
-        user_message = data.get('message', '').strip()
-        
-        if not user_message:
-            return jsonify({'reply': 'لطفاً پیامی بنویسید.'})
+    data = request.get_json() if request.is_json else request.form
+    user_msg = data.get('message', '').strip()
+    
+    if not user_msg:
+        return jsonify({'reply': 'چیزی تایپ کنید!'})
 
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
-        
-        payload = {
-            "contents": [{"parts": [{"text": user_message}]}]
-        }
-        
-        headers = {'Content-Type': 'application/json'}
+    payload = {
+        "contents": [{"parts": [{"text": user_msg}]}]
+    }
+    
+    res = call_gemini_api(payload)
+    
+    if res["success"]:
+        reply = res["data"]["candidates"][0]["content"]["parts"][0]["text"].strip()
+        return jsonify({'reply': reply})
+    else:
+        return jsonify({'reply': res["error"]})
 
-        # افزایش Timeout به 60 ثانیه برای جلوگیری از قطع شدن در رندر
-        response = requests.post(url, json=payload, headers=headers, timeout=60)
-
-        if response.status_code == 200:
-            result_json = response.json()
-            reply_text = result_json['candidates'][0]['content']['parts'][0]['text'].strip()
-            return jsonify({'reply': reply_text})
-        elif response.status_code == 429:
-            return jsonify({'reply': "محدودیت تعداد درخواست (Rate Limit). کمی صبر کنید."})
-        else:
-            return jsonify({'reply': f"خطای گوگل: {response.status_code}"})
-
-    except requests.exceptions.Timeout:
-        return jsonify({'reply': "زمان پاسخ‌دهی گوگل طول کشید. دوباره امتحان کنید."})
-    except Exception as e:
-        print(f"Error in chat: {str(e)}")
-        return jsonify({'reply': "خطای سیستمی در ارتباط با هوش مصنوعی."})
-
-# --- بخش تحلیل تصویر (آنالیز) ---
+# --- تحلیل تصویر (۴ سوال اصلی) ---
 @app.route('/analyze', methods=['POST'])
 def analyze():
     filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'فایلی ارسال نشده است.'})
+            return jsonify({'result': 'تصویری آپلود نشده است.'})
         
         file = request.files['image']
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        base64_image = encode_image(filepath)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
-        
+        import base64
+        with open(filepath, "rb") as f:
+            img_data = base64.b64encode(f.read()).decode('utf-8')
+
         payload = {
             "contents": [{
                 "parts": [
-                    {"text": "این تصویر را تحلیل کن و در مورد بازیافت آن به فارسی بسیار کوتاه توضیح بده."},
-                    {"inline_data": {"mime_type": "image/jpeg", "data": base64_image}}
+                    {"text": "این تصویر را تحلیل کن و دقیقاً به این ۴ سوال پاسخ کوتاه و مفید بده:\n1- این شئ چیست؟\n2- از چه موادی ساخته شده است؟\n3- کاربرد آن چیست؟\n4- چگونه بازیافت می‌شود؟"},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": img_data}}
                 ]
             }]
         }
+        
+        res = call_gemini_api(payload)
+        
+        if filepath and os.path.exists(filepath): os.remove(filepath)
 
-        response = requests.post(url, json=payload, timeout=60)
-
-        if response.status_code == 200:
-            data = response.json()
-            result = data['candidates'][0]['content']['parts'][0]['text'].strip()
-            return jsonify({'result': result})
+        if res["success"]:
+            text = res["data"]["candidates"][0]["content"]["parts"][0]["text"].strip()
+            return jsonify({'result': text})
         else:
-            return jsonify({'result': f"خطا در تحلیل تصویر (کد: {response.status_code})"})
-            
-    except Exception as e:
-        print(f"Error in analyze: {str(e)}")
-        return jsonify({'result': 'خطا در پردازش تصویر.'})
-    finally:
-        if filepath and os.path.exists(filepath):
-            os.remove(filepath)
+            return jsonify({'result': res["error"]})
 
-# --- بخش محاسبه کربن ---
+    except Exception as e:
+        if filepath and os.path.exists(filepath): os.remove(filepath)
+        return jsonify({'result': f"خطای تحلیل: {str(e)}"})
+
+# --- محاسبه کربن ---
 @app.route('/carbon', methods=['POST'])
 def carbon():
     filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'فایلی ارسال نشده است.'})
+            return jsonify({'result': 'تصویری آپلود نشده است.'})
         
         file = request.files['image']
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
         file.save(filepath)
 
-        base64_image = encode_image(filepath)
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
-        
+        import base64
+        with open(filepath, "rb") as f:
+            img_data = base64.b64encode(f.read()).decode('utf-8')
+
         payload = {
             "contents": [{
                 "parts": [
-                    {"text": "میزان ردپای کربن این پسماند را فقط با عدد و واحد آن به فارسی بنویس."},
-                    {"inline_data": {"mime_type": "image/jpeg", "data": base64_image}}
+                    {"text": "فقط میزان کربن حاصل از این پسماند را به صورت عدد و واحد (مثلاً 0.5 kg CO2) به فارسی بنویس. بدون توضیح اضافه."},
+                    {"inline_data": {"mime_type": "image/jpeg", "data": img_data}}
                 ]
             }]
         }
+        
+        res = call_gemini_api(payload)
+        
+        if filepath and os.path.exists(filepath): os.remove(filepath)
 
-        response = requests.post(url, json=payload, timeout=60)
-
-        if response.status_code == 200:
-            data = response.json()
-            result = data['candidates'][0]['content']['parts'][0]['text'].strip()
-            return jsonify({'result': result})
+        if res["success"]:
+            text = res["data"]["candidates"][0]["content"]["parts"][0]["text"].strip()
+            return jsonify({'result': text})
         else:
-            return jsonify({'result': f"خطا در محاسبه (کد: {response.status_code})"})
-            
+            return jsonify({'result': res["error"]})
+
     except Exception as e:
-        print(f"Error in carbon: {str(e)}")
-        return jsonify({'result': 'خطا در محاسبه کربن.'})
-    finally:
-        if filepath and os.path.exists(filepath):
-            os.remove(filepath)
+        if filepath and os.path.exists(filepath): os.remove(filepath)
+        return jsonify({'result': f"خطای محاسبه: {str(e)}"})
 
 if __name__ == '__main__':
-    # برای اجرا روی سیستم خودت
-    app.run(host='0.0.0.0', port=5000, debug=True)
+    app.run(host='0.0.0.0', port=5000)
