@@ -206,26 +206,24 @@
   ];
 
   const topicListContainer = $("topicList");
-  if (topicListContainer) {
-    topics.forEach((top, index) => {
-      const card = document.createElement("div");
-      card.className = "topic-card";
-      const btn = document.createElement("button");
-      btn.className = "topic-btn";
-      btn.textContent = (index + 1) + ". " + top;
-      btn.onclick = () => {
-        $("chatInput").value = "درباره «" + top + "» توضیح بده و روش بازیافت آن را بگو.";
-        $("chatInput").focus();
-      };
-      const link = document.createElement("a");
-      link.className = "topic-link";
-      link.href = "https://www.google.com/search?q=" + encodeURIComponent(top + " recycling");
-      link.target = "_blank";
-      link.textContent = "منبع";
-      card.append(btn, link);
-      topicListContainer.appendChild(card);
-    });
-  }
+  topics.forEach((top, index) => {
+    const card = document.createElement("div");
+    card.className = "topic-card";
+    const btn = document.createElement("button");
+    btn.className = "topic-btn";
+    btn.textContent = (index + 1) + ". " + top;
+    btn.onclick = () => {
+      $("chatInput").value = "درباره «" + top + "» توضیح بده و روش بازیافت آن را بگو.";
+      $("chatInput").focus();
+    };
+    const link = document.createElement("a");
+    link.className = "topic-link";
+    link.href = "https://www.google.com/search?q=" + encodeURIComponent(top + " recycling");
+    link.target = "_blank";
+    link.textContent = "منبع";
+    card.append(btn, link);
+    topicListContainer.appendChild(card);
+  });
 
   // مدیریت دوربین و عکس
   let mediaStream = null;
@@ -235,170 +233,123 @@
   const placeholderElem = $("photoPlaceholder");
   const imageUploader = $("imageUploader");
 
-  if ($("uploadBtn")) {
-    $("uploadBtn").onclick = () => imageUploader.click();
-  }
-
-  if (imageUploader) {
-    imageUploader.onchange = e => {
-      const file = e.target.files[0];
-      if (file) {
-        if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-        if (videoElem) videoElem.hidden = true;
-        if (previewElem) {
-          previewElem.hidden = false;
-          previewElem.src = URL.createObjectURL(file);
-        }
-        if (placeholderElem) placeholderElem.hidden = true;
-        appendHistory("آپلود تصویر جدید برای تحلیل.");
-      }
-    };
-  }
-
-  if ($("startCam")) {
-    $("startCam").onclick = async () => {
-      try {
-        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
-        if (previewElem) previewElem.hidden = true;
-        if (videoElem) {
-          videoElem.hidden = false;
-          videoElem.srcObject = mediaStream;
-        }
-        if (placeholderElem) placeholderElem.hidden = true;
-        currentZoom = 1;
-        if (videoElem) videoElem.style.transform = `scale(1)`;
-        appendHistory("دوربین روشن شد.");
-      } catch (err) { alert("خطا در دسترسی به دوربین مرورگر."); }
-    };
-  }
-
-  if ($("stopCam")) {
-    $("stopCam").onclick = () => {
+  $("uploadBtn").onclick = () => imageUploader.click();
+  imageUploader.onchange = e => {
+    const file = e.target.files[0];
+    if (file) {
       if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-      if (videoElem) videoElem.hidden = true;
-      if (placeholderElem) placeholderElem.hidden = false;
-      appendHistory("دوربین خاموش شد.");
-    };
-  }
+      videoElem.hidden = true;
+      previewElem.hidden = false;
+      previewElem.src = URL.createObjectURL(file);
+      placeholderElem.hidden = true;
+      appendHistory("آپلود تصویر جدید برای تحلیل.");
+    }
+  };
 
-  if ($("zoomInBtn")) {
-    $("zoomInBtn").onclick = () => {
-      if (currentZoom < 3) {
-        currentZoom += 0.2;
-        if (videoElem) videoElem.style.transform = `scale(${currentZoom})`;
-        if (previewElem) previewElem.style.transform = `scale(${currentZoom})`;
-      }
-    };
-  }
+  $("startCam").onclick = async () => {
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" } });
+      previewElem.hidden = true;
+      videoElem.hidden = false;
+      videoElem.srcObject = mediaStream;
+      placeholderElem.hidden = true;
+      currentZoom = 1;
+      videoElem.style.transform = `scale(1)`;
+      appendHistory("دوربین روشن شد.");
+    } catch (err) { alert("خطا در دسترسی به دوربین مرورگر."); }
+  };
 
-  if ($("zoomOutBtn")) {
-    $("zoomOutBtn").onclick = () => {
-      if (currentZoom > 1) {
-        currentZoom -= 0.2;
-        if (videoElem) videoElem.style.transform = `scale(${currentZoom})`;
-        if (previewElem) previewElem.style.transform = `scale(${currentZoom})`;
-      }
-    };
-  }
+  $("stopCam").onclick = () => {
+    if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+    videoElem.hidden = true;
+    placeholderElem.hidden = false;
+    appendHistory("دوربین خاموش شد.");
+  };
 
-  if ($("snapBtn")) {
-    $("snapBtn").onclick = () => {
-      if (!mediaStream && videoElem && videoElem.hidden) {
-        alert("لطفاً ابتدا دوربین را روشن کنید.");
-        return;
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = videoElem.videoWidth || 300;
-      canvas.height = videoElem.videoHeight || 300;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(videoElem, 0, 0, canvas.width, canvas.height);
-      if (previewElem) {
-        previewElem.src = canvas.toDataURL("image/jpeg");
-        previewElem.hidden = false;
-      }
-      if (videoElem) videoElem.hidden = true;
-      if (placeholderElem) placeholderElem.hidden = true;
-      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
-      appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
-    };
-  }
+  $("zoomInBtn").onclick = () => {
+    if (currentZoom < 3) {
+      currentZoom += 0.2;
+      videoElem.style.transform = `scale(${currentZoom})`;
+      previewElem.style.transform = `scale(${currentZoom})`;
+    }
+  };
 
-  // تحلیل تصویر و کربن (اصلاح شده و کاملاً متصل به پایتون)
+  $("zoomOutBtn").onclick = () => {
+    if (currentZoom > 1) {
+      currentZoom -= 0.2;
+      videoElem.style.transform = `scale(${currentZoom})`;
+      previewElem.style.transform = `scale(${currentZoom})`;
+    }
+  };
+
+  $("snapBtn").onclick = () => {
+    if (!mediaStream && videoElem.hidden) {
+      alert("لطفاً ابتدا دوربین را روشن کنید.");
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = videoElem.videoWidth || 300;
+    canvas.height = videoElem.videoHeight || 300;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(videoElem, 0, 0, canvas.width, canvas.height);
+    previewElem.src = canvas.toDataURL("image/jpeg");
+    videoElem.hidden = true;
+    previewElem.hidden = false;
+    placeholderElem.hidden = true;
+    if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+    appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
+  };
+
+  // تحلیل تصویر و کربن
   async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
-    if (!resultDiv) return;
-    
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
     appendHistory(`درخواست ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'} ارسال شد.`);
 
     const formData = new FormData();
+    formData.append('action', actionType);
     
-    // بررسی اینکه عکس از گالری آپلود شده یا از دوربین گرفته شده
-    if (imageUploader && imageUploader.files[0]) {
+    // اگر عکس از گالری است
+    if (imageUploader.files[0]) {
       formData.append('image', imageUploader.files[0]);
-    } else if (previewElem && !previewElem.hidden && previewElem.src.startsWith('data:image')) {
-      try {
-        const blob = await (await fetch(previewElem.src)).blob();
-        formData.append('image', blob, 'capture.jpg');
-      } catch (err) {
-        resultDiv.textContent = "خطا در پردازش تصویر گرفته شده.";
-        return;
-      }
-    } else {
-      resultDiv.textContent = "لطفاً ابتدا یک تصویر آپلود کنید یا عکس بگیرید.";
-      return;
+    }
+    // اگر عکس از دوربین گرفته شده است
+    else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
+      const blob = await (await fetch(previewElem.src)).blob();
+      formData.append('image', blob, 'capture.jpg');
     }
 
-    // تعیین آدرس سرور بر اساس دکمه فشرده شده
-    const endpoint = actionType === 'carbon' ? '/carbon' : '/analyze';
-
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch('/analyze', {
         method: 'POST',
         body: formData
       });
       const data = await res.json();
 
-      if (data.error && String(data.error).includes("429")) {
+      if (data.error && data.error.includes("429")) {
         resultDiv.textContent = "سهمیه رایگان روزانه شما تمام شده است. لطفا فردا دوباره تلاش کنید.";
         appendHistory("خطا: سهمیه گوگل تمام شده است.");
         return;
       }
 
-      const resultText = data.result || "عملیات با موفقیت انجام شد.";
+      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
       resultDiv.textContent = resultText;
-      appendHistory("نتیجه:\n" + resultText);
+      appendHistory("نتیجه تحلیل:\n" + resultText);
     } catch (e) {
       resultDiv.textContent = "خطا در ارتباط با سرور.";
-      appendHistory("خطای اتصال در بخش پردازش تصویر.");
+      appendHistory("خطای اتصال در بخش تحلیل.");
     }
   }
 
-  if ($("analyzeObjBtn")) {
-    $("analyzeObjBtn.onclick = () => sendAnalysisRequest("analyze");
-  }
-  // اصلاح اتصال دکمه تحلیل (برای اطمینان از درست بودن سینتکس)
-  const analyzeBtnElem = document.getElementById("analyzeObjBtn");
-  if (analyzeBtnElem) {
-    analyzeBtnElem.onclick = () => sendAnalysisRequest("analyze");
-  }
-
-  const carbonBtnElem = document.getElementById("carbonBtn");
-  if (carbonBtnElem) {
-    carbonBtnElem.onclick = () => sendAnalysisRequest("carbon");
-  }
+  $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
+  $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
   // سیستم چت (Chat)
   async function sendChat() {
-    const chatInput = $("chatInput");
-    if (!chatInput) return;
-    const text = chatInput.value.trim();
+    const text = $("chatInput").value.trim();
     if (!text) return;
-    chatInput.value = "";
-    
+    $("chatInput").value = "";
     const box = $("chatMessages");
-    if (!box) return;
-
     const userMsg = document.createElement("div");
     userMsg.className = "msg user";
     userMsg.textContent = "کاربر: " + text;
@@ -414,7 +365,7 @@
       });
       const data = await res.json();
 
-      if (data.error && String(data.error).includes("429")) {
+      if (data.error && data.error.includes("429")) {
         throw new Error("429");
       }
 
@@ -433,101 +384,83 @@
         aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
       }
       box.appendChild(aiMsg);
-      box.scrollTop = box.scrollHeight;
       appendHistory("خطا در چت.");
     }
   }
 
-  const sendChatBtnElem = document.getElementById("sendChatBtn");
-  if (sendChatBtnElem) {
-    sendChatBtnElem.onclick = sendChat;
-  }
-  
-  const chatInputElem = document.getElementById("chatInput");
-  if (chatInputElem) {
-    chatInputElem.onkeydown = e => { if (e.key === "Enter") sendChat(); };
-  }
+  $("sendChatBtn").onclick = sendChat;
+  $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
 
   // بخش میکروفون و تبدیل گفتار به متن (Voice Recognition)
   let recognition = null;
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     recognition = new SpeechRecognition();
-    recognition.lang = 'fa-IR';
+    recognition.lang = 'fa-IR'; // تنظیم روی فارسی
     recognition.interimResults = false;
 
     recognition.onresult = event => {
       const speechToText = event.results[0][0].transcript;
-      if ($("chatInput")) $("chatInput").value = speechToText;
-      if ($("voiceBar")) $("voiceBar").classList.remove("active");
+      $("chatInput").value = speechToText; // متن فارسی در کادر قرار می‌گیرد
+      $("voiceBar").classList.remove("active");
       appendHistory("تشخیص گفتار صوتی: " + speechToText);
       
+      // ارسال خودکار پیام بعد از تشخیص کامل صدا
       setTimeout(() => {
         sendChat();
       }, 500);
     };
 
     recognition.onerror = () => { 
-      if ($("voiceBar")) $("voiceBar").classList.remove("active"); 
+      $("voiceBar").classList.remove("active"); 
       alert("خطا در ضبط صدا یا عدم دسترسی به میکروفون."); 
     };
     
     recognition.onend = () => { 
-      if ($("voiceBar")) $("voiceBar").classList.remove("active"); 
+      $("voiceBar").classList.remove("active"); 
     };
   }
 
-  if ($("startVoice")) {
-    $("startVoice").onclick = () => {
-      if (!recognition) { 
-        alert("مرورگر شما از تبدیل گفتار به متن پشتیبانی نمی‌کند."); 
-        return; 
-      }
-      try {
-        recognition.start();
-        if ($("voiceBar")) $("voiceBar").classList.add("active");
-        appendHistory("میکروفون فعال شد و در حال گوش دادن است...");
-      } catch (e) { 
-        if ($("voiceBar")) $("voiceBar").classList.remove("active"); 
-      }
-    };
-  }
+  $("startVoice").onclick = () => {
+    if (!recognition) { 
+      alert("مرورگر شما از تبدیل گفتار به متن پشتیبانی نمی‌کند."); 
+      return; 
+    }
+    try {
+      recognition.start();
+      $("voiceBar").classList.add("active"); // نمایش وضعیت فعال بودن میکروفون
+      appendHistory("میکروفون فعال شد و در حال گوش دادن است...");
+    } catch (e) { 
+      $("voiceBar").classList.remove("active"); 
+    }
+  };
 
-  if ($("stopVoice")) {
-    $("stopVoice").onclick = () => { 
-      if (recognition) recognition.stop(); 
-      if ($("voiceBar")) $("voiceBar").classList.remove("active"); 
-    };
-  }
+  $("stopVoice").onclick = () => { 
+    if (recognition) recognition.stop(); 
+    $("voiceBar").classList.remove("active"); 
+  };
 
   // سایر کنترل‌ها
-  if ($("guideToggleBtn")) {
-    $("guideToggleBtn").onclick = () => {
-      const g = $("guideText");
-      if (g) g.style.display = g.style.display === "block" ? "none" : "block";
-    };
-  }
+  $("guideToggleBtn").onclick = () => {
+    const g = $("guideText");
+    g.style.display = g.style.display === "block" ? "none" : "block";
+  };
 
-  if ($("clearHistoryBtn")) {
-    $("clearHistoryBtn").onclick = () => {
-      if (historyBox) historyBox.textContent = "تاریخچه پاک شد.";
-    };
-  }
+  $("clearHistoryBtn").onclick = () => {
+    historyBox.textContent = "تاریخچه پاک شد.";
+  };
 
-  if ($("downloadPdfBtn")) {
-    $("downloadPdfBtn").onclick = () => {
-      if (!historyBox) return;
-      const textData = historyBox.textContent;
-      const blob = new Blob([textData], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = 'EcoCycle-History.txt';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-      appendHistory("دانلود فایل تاریخچه انجام شد.");
-    };
-  }
+  $("downloadPdfBtn").onclick = () => {
+    const textData = historyBox.textContent;
+    const blob = new Blob([textData], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'EcoCycle-History.txt';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    appendHistory("دانلود فایل تاریخچه انجام شد.");
+  };
 </script>
