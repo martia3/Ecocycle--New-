@@ -14,22 +14,31 @@ def index():
     return render_template('index.html')
 
 # روت چت متنی
+# روت چت اصلاح شده برای جلوگیری از Timeout (بدون تغییر در ساختار بقیه کدها)
 @app.route('/chat', methods=['POST'])
 def chat():
-    try:
-        data = request.get_json()
-        user_message = data.get('message', '')
-        if not user_message:
-            return jsonify({'error': 'پیامی ارسال نشده است.'}), 400
+    def generate():
+        try:
+            data = request.get_json()
+            user_message = data.get('message', '')
+            if not user_message:
+                yield "خطا: پیامی ارسال نشده است."
+                return
 
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=user_message
-        )
-        return jsonify({'response': response.text})
-    except Exception as e:
-        print(f"Error in chat: {e}")
-        return jsonify({'error': str(e)}), 500
+            # استفاده از stream برای جلوگیری از قطع شدن اتصال توسط Gunicorn
+            responses = client.models.generate_content(
+                model='gemini-3.5-flash',
+                contents=user_message,
+                config={'stream': True} 
+            )
+
+            for chunk in responses:
+                if chunk.text:
+                    yield chunk.text
+        except Exception as e:
+            yield f"خطا در سرور: {str(e)}"
+
+    return Response(generate(), mimetype='text/plain')
 
 # روت تحلیل شئ (شامل نام، جنس، کاربرد و بازیافت)
 @app.route('/analyze', methods=['POST'])
