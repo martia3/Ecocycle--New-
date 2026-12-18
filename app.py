@@ -48,72 +48,77 @@ def chat():
 
 # --- تحلیل تصویر (۴ سوال اصلی و مجزا) ---
 @app.route('/analyze', methods=['POST'])
-def analyze():
-    filepath = None
+def analyze_object():
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'فایل تصویری ارسال نشده است.'})
+            return jsonify({'result': 'تصویری یافت نشد.'}), 400
         
         file = request.files['image']
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
-        file.save(filepath)
+        img_bytes = file.read()
 
-        img = Image.open(filepath)
-
-        # پرامپت کاملاً مشخص برای ۴ سوال تحلیل تصویر
-        prompt = (
-            "خیلی سریع و کوتاه به این ۴ سوال پاسخ بده:\n"
-            "1- این شئ چیست؟\n"
-            "2- از چه موادی ساخته شده است؟\n"
-            "3- کاربرد آن چیست؟\n"
-            "4- چگونه بازیافت می‌شود؟"
-        )
+        # پرامپت برای تحلیل شئ
+        analysis_prompt = "Analyze this object in detail: its name, material, use case, and how to recycle it. Be concise and professional."
 
         response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=[img, prompt]
+            model="gemini-1.5-flash",
+            contents=[analysis_prompt, {'mime_type': 'image/jpeg', 'data': img_bytes}]
         )
-
+        
         return jsonify({'result': response.text.strip()})
 
     except Exception as e:
-        err = str(e)
-        if "429" in err or "quota" in err.lower():
-            return jsonify({'result': 'سهمیه تحلیل تصویر برای امروز تمام شده است. لطفاً فردا مراجعه کنید! ♻️'})
-        return jsonify({'result': 'پردازش تصویر زمان زیادی برد یا با خطا مواجه شد. لطفاً دوباره تلاش کنید.'})
+        print(f"Error in analyze: {e}")
+        return jsonify({'result': 'خطا در تحلیل شئ.'}), 500
     finally:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
 
 # --- محاسبه کربن (فقط میزان کربن و کاملاً مجزا از تحلیل) ---
 @app.route('/carbon', methods=['POST'])
-def carbon():
-    filepath = None
+def carbon_calculation():
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'فایل تصویری ارسال نشده است.'})
+            return jsonify({'result': 'تصویری ارسال نشده است.'}), 400
         
         file = request.files['image']
-        filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
-        file.save(filepath)
+        img_bytes = file.read()
+        
+        # پرامپت جدید: هوشمندانه اما با خروجی تمیز
+        # به مدل اجازه می‌دیم تحلیل کنه اما تاکید می‌کنیم خروجی نهایی در خط آخر باشه
+        carbon_prompt = """
+        Analyze this image for its carbon footprint. 
+        1. Identify the objects and materials.
+        2. Estimate their lifecycle/usage impact.
+        3. Finally, provide ONLY the estimated carbon value in kg CO2e in the very last line.
+        
+        Format example:
+        Analysis: ...
+        Result: 0.05 kg CO2e
+        
+        IMPORTANT: Do not write a long essay, but think carefully. The very last line must be "Result: [number] kg CO2e".
+        """
 
-        img = Image.open(filepath)
-
-        # پرامپت اختصاصی و سخت‌گیرانه برای اینکه فقط میزان کربن را بگوید
-        prompt = "فقط و فقط میزان ردپای کربن حاصل از این پسماند را به صورت عدد و واحد (مثلاً 0.5 کیلوگرم CO2) به فارسی بنویس. هیچ توضیح اضافه یا متن دیگری نده."
-
+        # استفاده از مدل برای تحلیل
         response = client.models.generate_content(
-            model=MODEL_ID,
-            contents=[img, prompt]
+            model="gemini-1.5-flash", # یا هر مدلی که در حال استفاده هستی
+            contents=[carbon_prompt, {'mime_type': 'image/jpeg', 'data': img_bytes}]
         )
+        
+        full_text = response.text.strip()
 
-        return jsonify({'result': response.text.strip()})
+        # حالا ما فقط خط آخر رو جدا می‌کنیم تا کاربر فقط عدد رو ببینه
+        # اما برای اینکه مطمئن بشیم مدل درست کار کرده، چک می‌کنیم
+        if "Result:" in full_text:
+            # جدا کردن خط آخر (که شامل عدد هست)
+            final_answer = full_text.split("Result:")[-1].strip()
+            return jsonify({'result': final_answer})
+        else:
+            # اگر مدل طبق فرمت عمل نکرد، کل متن رو برگردون ولی اگر خیلی طولانی بود خلاصه کن
+            return jsonify({'result': full_text.split('\n')[-1]})
 
     except Exception as e:
-        err = str(e)
-        if "429" in err or "quota" in err.lower():
-            return jsonify({'result': 'سهمیه محاسبه کربن تمام شده است. فردا منتظرتان هستیم! 🌱'})
-        return jsonify({'result': 'محاسبه ردپای کربن با خطا مواجه شد. لطفاً دوباره تلاش کنید.'})
+        print(f"Error in carbon: {e}")
+        return jsonify({'result': 'خطا در محاسبه کربن.'}), 500
     finally:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
