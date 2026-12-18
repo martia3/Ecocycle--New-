@@ -4,14 +4,13 @@ import base64
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
-# افزایش سقف حجم آپلود برای اطمینان از کارکرد درست عکس‌های باکیفیت
-app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024 
+# کاهش حجم آپلود برای افزایش سرعت ارسال
+app.config['MAX_CONTENT_LENGTH'] = 15 * 1024 * 1024 
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 MODEL_NAME = 'gemini-3.5-flash'
 GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
 
-# مدیریت پوشه آپلود برای رندر و لوکال
 UPLOAD_FOLDER = '/tmp' if os.environ.get('RENDER') else 'uploads'
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
@@ -20,48 +19,40 @@ def encode_image(image_path):
     with open(image_path, "rb") as image_file:
         return base64.b64encode(image_file.read()).decode('utf-8')
 
-def call_gemini_rest(prompt, image_path=None):
+def call_gemini_fast(prompt, image_path=None):
     if not API_KEY:
-        return "خطا: کلید API تنظیم نشده است."
+        return "خطا در تنظیمات."
 
-    # اضافه کردن دستور برای کوتاه و سریع بودن پاسخ (بسیار مهم برای سرعت)
-    optimized_prompt = f"پاسخ بسیار کوتاه، مفید، سریع و به زبان فارسی بده: {prompt}"
+    # این پرامپت جادویی است: هم سرعت را بالا می‌برد و هم پاسخ را مفید نگه می‌دارد
+    # ما از گوگل می‌خواهیم "مستقیم" و "بدون مقدمه" جواب بدهد
+    optimized_prompt = f"Be extremely concise and direct. Answer in Persian. Answer this: {prompt}"
 
     payload = {
         "contents": [{"parts": [{"text": optimized_prompt}]}]
     }
 
     if image_path:
-        try:
-            base64_image = encode_image(image_path)
-            payload["contents"][0]["parts"].append({
-                "inline_data": {"mime_type": "image/jpeg", "data": base64_image}
-            })
-        except Exception as e:
-            return f"خطا در پردازش تصویر: {str(e)}"
+        base64_image = encode_image(image_path)
+        payload["contents"][0]["parts"].append({
+            "inline_data": {"mime_type": "image/jpeg", "data": base64_image}
+        })
 
     try:
-        # افزایش تایم‌اوت به 50 ثانیه برای جلوگیری از قطع شدن ارتباط
-        response = requests.post(GEMINI_URL, json=payload, timeout=50)
+        # افزایش تایم‌اوت به ۴۰ ثانیه برای مدیریت عکس‌های سنگین در لبه تیغ
+        response = requests.post(GEMINI_URL, json=payload, timeout=40)
         
         if response.status_code == 200:
             data = response.json()
-            if 'candidates' in data and len(data['candidates']) > 0:
-                return data['candidates'][0]['content']['parts'][0]['text'].strip()
-            else:
-                return "هوش مصنوعی پاسخی پیدا نکرد."
+            return data['candidates'][0]['content']['parts'][0]['text'].strip()
         elif response.status_code == 429:
-            return "سرور گوگل شلوغ است (محدودیت درخواست). لطفاً ۳۰ ثانیه صبر کنید و دوباره تلاش کنید."
-        elif response.status_code == 503:
-            return "خدمات گوگل موقتاً در دسترس نیست. لحظاتی دیگر تلاش کنید."
+            return "سرور شلوغ است. چند ثانیه صبر کن."
         else:
-            return f"خطای سیستم (کد: {response.status_code})"
+            return "خطای سیستمی."
             
     except requests.exceptions.Timeout:
-        # این همان پیامی بود که قبلاً می‌گفتی؛ حالا با افزایش زمان، کمتر رخ می‌دهد
-        return "پردازش تصویر زمان زیادی برد. لطفاً دوباره تلاش کنید."
-    except Exception as e:
-        return f"خطای غیرمنتظره: {str(e)}"
+        return "زمان پاسخ‌دهی زیاد بود. دوباره تلاش کن."
+    except Exception:
+        return "خطا."
 
 @app.route('/')
 def index():
@@ -73,29 +64,29 @@ def chat():
         data = request.get_json() if request.is_json else request.form
         user_message = data.get('message', '').strip()
         if not user_message:
-            return jsonify({'reply': 'لطفاً پیامی بنویسید.'})
+            return jsonify({'reply': 'پیامی بنویس.'})
 
-        reply = call_gemini_rest(user_message)
+        reply = call_gemini_fast(user_message)
         return jsonify({'reply': reply})
     except Exception:
-        return jsonify({'reply': 'خطا در ارتباط با چت.'})
+        return jsonify({'reply': 'خطا.'})
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'تصویری ارسال نشده است.'})
+            return jsonify({'result': 'عکس نیست.'})
         
         file = request.files['image']
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'analyze.jpg')
         file.save(filepath)
 
-        # پرامپت بسیار کوتاه برای سرعت حداکثری
-        result = call_gemini_rest("تحلیل سریع: ۱. نام شیء ۲. مواد سازنده ۳. روش بازیافت. (خیلی کوتاه)", filepath)
+        # دستور بسیار مستقیم برای جلوگیری از "چرت و پرت" هوش مصنوعی
+        result = call_gemini_fast("Identify object and recycling steps in 2 short lines.", filepath)
         return jsonify({'result': result})
     except Exception:
-        return jsonify({'result': 'خطا در تحلیل تصویر.'})
+        return jsonify({'result': 'خطا.'})
     finally:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
@@ -105,17 +96,17 @@ def carbon():
     filepath = None
     try:
         if 'image' not in request.files:
-            return jsonify({'result': 'تصویری ارسال نشده است.'})
+            return jsonify({'result': 'عکس نیست.'})
         
         file = request.files['image']
         filepath = os.path.join(app.config['UPLOAD_FOLDER'], 'carbon.jpg')
         file.save(filepath)
 
-        # پرامپت کوتاه برای سرعت
-        result = call_gemini_rest("میزان ردپای کربن این پسماند را به صورت خیلی خلاصه و عددی اعلام کن.", filepath)
+        # دستور مستقیم برای کربن
+        result = call_gemini_fast("Carbon footprint amount in numbers only.", filepath)
         return jsonify({'result': result})
     except Exception:
-        return jsonify({'result': 'خطا در محاسبه کربن.'})
+        return jsonify({'result': 'خطا.'})
     finally:
         if filepath and os.path.exists(filepath):
             os.remove(filepath)
