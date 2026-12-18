@@ -30,35 +30,34 @@ def chat():
     try:
         data = request.get_json() if request.is_json else request.form
         user_message = data.get('message', '').strip()
+        
         if not user_message:
-            return jsonify({'reply': 'پیامی بنویس.'})
+            return jsonify({'reply': 'لطفاً چیزی بنویسید.'})
 
+        # ساخت Payload ساده
         payload = {
-            "contents": [{"parts": [{"text": f"به فارسی روان، مستقیم و مفید پاسخ بده: {user_message}"}]}]
+            "contents": [{"parts": [{"text": f"به فارسی کوتاه پاسخ بده: {user_message}"}]}]
         }
 
-        def generate():
-            try:
-                response = requests.post(GEMINI_STREAM_URL, json=payload, stream=True, timeout=30)
-                for line in response.iter_lines():
-                    if line:
-                        decoded_line = line.decode('utf-8')
-                        if decoded_line.startswith("data: "):
-                            json_str = decoded_line[6:]
-                            try:
-                                chunk = json.loads(json_str)
-                                text = chunk['candidates'][0]['content']['parts'][0]['text']
-                                # ارسال تکه تکه کلمات به فرانت‌اند
-                                yield text
-                            except Exception:
-                                pass
-            except Exception:
-                yield " خطا در دریافت پاسخ."
+        # استفاده از endpoint معمولی به جای استریم برای اطمینان از پایداری در رندر
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent?key={API_KEY}"
+        
+        response = requests.post(url, json=payload, timeout=30)
 
-        return Response(generate(), mimetype='text/plain')
+        if response.status_code == 200:
+            result_json = response.json()
+            # استخراج متن با رعایت ساختار گوگل
+            reply_text = result_json['candidates'][0]['content']['parts'][0]['text'].strip()
+            return jsonify({'reply': reply_text})
+        elif response.status_code == 429:
+            return jsonify({'reply': "خطای ۴۲۹: گوگل فعلاً اجازه درخواست بیشتر نمی‌ده (کمی صبر کنید)."})
+        else:
+            return jsonify({'reply': f"خطای سرور گوگل: {response.status_code}"})
 
-    except Exception:
-        return jsonify({'reply': 'خطا.'})
+    except requests.exceptions.Timeout:
+        return jsonify({'reply': "زمان پاسخ‌دهی گوگل طول کشید (Timeout)."})
+    except Exception as e:
+        return jsonify({'reply': f"خطای غیرمنتظره: {str(e)}"})
 
 # آنالیز تصویر (چون عکس تحلیلش سنگینه، مستقیم و سریع جواب میده)
 @app.route('/analyze', methods=['POST'])
