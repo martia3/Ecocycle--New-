@@ -301,48 +301,49 @@
   };
 
   // تحلیل تصویر و کربن
-  async function sendAnalysisRequest(actionType) {
+  // تابع اختصاصی برای محاسبه کربن (مستقیماً به مسیر /carbon پایتون وصل می‌شود)
+  async function sendCarbonRequest() {
     const resultDiv = $("analysisResult");
-    resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
-    appendHistory(`درخواست ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'} ارسال شد.`);
+    resultDiv.textContent = "در حال محاسبه ردپای کربن توسط هوش مصنوعی...";
+    appendHistory("درخواست محاسبه کربن ارسال شد.");
 
     const formData = new FormData();
-    formData.append('action', actionType);
     
-    // اگر عکس از گالری است
     if (imageUploader.files[0]) {
       formData.append('image', imageUploader.files[0]);
-    }
-    // اگر عکس از دوربین گرفته شده است
-    else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
+    } else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
       const blob = await (await fetch(previewElem.src)).blob();
       formData.append('image', blob, 'capture.jpg');
+    } else {
+      resultDiv.textContent = "لطفاً ابتدا یک تصویر انتخاب کنید یا عکس بگیرید.";
+      return;
     }
 
     try {
-      const res = await fetch('/analyze', {
+      const res = await fetch('/carbon', {
         method: 'POST',
         body: formData
       });
       const data = await res.json();
 
-      if (data.error && data.error.includes("429")) {
-        resultDiv.textContent = "سهمیه رایگان روزانه شما تمام شده است. لطفا فردا دوباره تلاش کنید.";
-        appendHistory("خطا: سهمیه گوگل تمام شده است.");
+      if (data.result && data.result.includes("429")) {
+        resultDiv.textContent = "سهمیه محاسبه کربن تمام شده است. فردا منتظرتان هستیم! 🌱";
+        appendHistory("خطا: سهمیه کربن تمام شده است.");
         return;
       }
 
-      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
+      const resultText = data.result || "محاسبه انجام شد.";
       resultDiv.textContent = resultText;
-      appendHistory("نتیجه تحلیل:\n" + resultText);
+      appendHistory("نتیجه کربن:\n" + resultText);
     } catch (e) {
       resultDiv.textContent = "خطا در ارتباط با سرور.";
-      appendHistory("خطای اتصال در بخش تحلیل.");
+      appendHistory("خطای اتصال در بخش کربن.");
     }
   }
 
+  // اتصال دکمه تحلیل به تابع خودش و دکمه کربن به تابع اختصاصی کربن
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
-  $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
+  $("carbonBtn").onclick = sendCarbonRequest; // این خط تغییر کرد
 
   // سیستم چت (Chat)
   async function sendChat() {
