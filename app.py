@@ -2,16 +2,16 @@ import os
 from flask import Flask, request, jsonify
 from PIL import Image
 import io
-import google.generativeai as genai
+from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات API Key - حتماً در Render در بخش Environment Variables ست کن
-GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
-genai.configure(api_key=GOOGLE_API_KEY)
+# تنظیمات کلید API با کلاینت جدید گوگل
+API_KEY = os.getenv("GOOGLE_API_KEY")
+client = genai.Client(api_key=API_KEY)
 
-# استفاده از مدل دقیق gemini-3.5-flash مطابق استاندارد پروژه
-model = genai.GenerativeModel('gemini-3.5-flash')
+# استفاده از مدل دقیق gemini-2.5-flash یا gemini-1.5-flash
+MODEL_NAME = 'gemini-1.5-flash'
 
 # متغیری برای مدیریت معرفی خودکار در اولین پیام چت
 user_session_state = {"introduced": False}
@@ -34,7 +34,10 @@ def chat():
         else:
             full_prompt = user_message
 
-        response = model.generate_content(full_prompt)
+        response = client.models.generate_content(
+            model=MODEL_NAME,
+            contents=full_prompt
+        )
         return jsonify({'response': response.text})
 
     except Exception as e:
@@ -58,7 +61,6 @@ def analyze():
         img = Image.open(image_file.stream)
 
         if action == 'analyze':
-            # ۴ سوال دقیقِ مورد نظر شما برای تحلیل شیء
             prompt = (
                 "لطفاً به این ۴ سوال درباره تصویر پاسخ دقیق بدهید:\n"
                 "1- این شئ چیست؟\n"
@@ -67,17 +69,22 @@ def analyze():
                 "4- چگونه بازیافت میشود؟\n"
                 "پاسخ را به زبان فارسی، ساختاریافته و روان بنویسید."
             )
-            response = model.generate_content([prompt, img])
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=[prompt, img]
+            )
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            # فقط میزان کربن با فرمت خواسته شده
             prompt = (
                 "میزان ردپای کربن این شئ را برآورد کنید. "
                 "فقط و فقط با فرمت زیر پاسخ دهید و هیچ توضیح اضافه دیگری ننویسید:\n"
                 "میزان کربن حاصل= [مقدار عددی به همراه واحد مثلاً 0.5 kg CO2e]"
             )
-            response = model.generate_content([prompt, img])
+            response = client.models.generate_content(
+                model=MODEL_NAME,
+                contents=[prompt, img]
+            )
             return jsonify({'result': response.text})
 
         else:
