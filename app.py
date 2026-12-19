@@ -13,7 +13,7 @@ client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 def index():
     return render_template('index.html')
 
-# --- بخش چت (متعادل و فوری) ---
+# --- بخش چت (با استراتژی پاسخ فوری و بدون تاخیر) ---
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
@@ -23,13 +23,13 @@ def chat():
         if not user_message:
             return jsonify({'response': 'پیامی ارسال نشده است.'}), 400
 
-        # پرامپت جدید: معرفی خود + پاسخ کامل اما سریع (بدون زیاده‌گویی بیخود)
+        # پرامپت مهندسی شده برای حذف هرگونه تاخیر ذهنی در مدل
         prompt = (
-            f"تو دستیار هوشمند EcoCycle هستی. "
-            f"بسیار بسیار سریع و فوری پاسخ بده. "
-            f"در ابتدای گفتگو حتماً بگو: 'سلام! من دستیار هوشمند EcoCycle هستم.' "
-            f"پاسخ کاربر را به صورت کامل، مفید و در حد یک پاراگراف کوتاه یا چند جمله بنویس (خیلی خلاصه نکن اما خیلی هم طولانی نکن). "
-            f"سوال کاربر: {user_message}"
+            f"Instruction: Respond INSTANTLY. No preamble. No 'Thinking' process. "
+            f"You are EcoCycle Assistant. First greeting: 'سلام! من دستیار هوشمند EcoCycle هستم.' "
+            f"Provide a concise, helpful, and natural response to the user. "
+            f"Keep it informative but direct. Do not drag it out. "
+            f"User: {user_message}"
         )
         
         response = client.models.generate_content(
@@ -40,9 +40,9 @@ def chat():
 
     except Exception as e:
         print(f"Chat Error: {e}")
-        return jsonify({'response': 'خطایی رخ داد، لطفاً دوباره تلاش کنید.'}), 200
+        return jsonify({'response': 'خطایی در ارتباط رخ داد. دوباره تلاش کن.'}), 200
 
-# --- بخش تحلیل تصویر (دقیق و تفکیک شده) ---
+# --- بخش تحلیل (بدون تغییر در ساختار، فقط برای پایداری) ---
 @app.route('/analyze', methods=['POST'])
 def analyze_image():
     try:
@@ -54,19 +54,15 @@ def analyze_image():
         img_bytes = file.read()
         image = Image.open(io.BytesIO(img_bytes))
 
-        # تفکیک دقیق دستورات برای جلوگیری از اشتباه مدل
         if action == 'carbon':
-            # برای کربن فقط مقدار!
-            prompt = "فقط و فقط میزان تخمینی ردپای کربن این شیء را به کیلوگرم CO2e بنویس. هیچ توضیح اضافه‌ای نده."
+            # فقط میزان کربن
+            prompt = "Output ONLY the estimated carbon footprint in kg CO2e. No other text."
         else:
-            # برای تحلیل کلی: ۴ سوال کامل و مفید
+            # تحلیل کامل ۴ موردی
             prompt = (
-                "این شیء را به صورت بسیار کامل و مفید تحلیل کن و دقیقاً به این ۴ مورد پاسخ بده: "
-                "۱. نام و جنس دقیق شیء. "
-                "۲. کاربردهای اصلی آن. "
-                "۳. مواد تشکیل دهنده آن. "
-                "۴. بهترین روش برای بازیافت یا دفع آن. "
-                "پاسخ را با جزئیات مفید ارائه بده."
+                "Analyze this object immediately and concisely in 4 points: "
+                "1. Name & Material, 2. Usage, 3. Composition, 4. Recycling method. "
+                "Be helpful and direct."
             )
 
         response = client.models.generate_content(
@@ -78,7 +74,7 @@ def analyze_image():
 
     except Exception as e:
         print(f"Analyze Error: {e}")
-        return jsonify({'result': 'خطا در پردازش تصویر. لطفا دوباره تلاش کنید.'}), 200
+        return jsonify({'result': 'خطا در پردازش. دوباره امتحان کن.'}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
