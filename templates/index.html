@@ -303,9 +303,9 @@
   // تحلیل تصویر و کربن
   async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
-    resultDiv.innerHTML = `<span style="color: #38bdf8; animation: pulse 1s infinite;">⏳ در حال تحلیل هوشمند تصویر، لطفاً چند لحظه...</span>`;
+    resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
     appendHistory(`درخواست ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'} ارسال شد.`);
-    // مابقی کدهای خودت...
+
     const formData = new FormData();
     formData.append('action', actionType);
     
@@ -350,19 +350,12 @@
     if (!text) return;
     $("chatInput").value = "";
     const box = $("chatMessages");
-    
     const userMsg = document.createElement("div");
     userMsg.className = "msg user";
     userMsg.textContent = "کاربر: " + text;
     box.appendChild(userMsg);
-
-    // افزودن پیام موقتِ در حال تایپ
-    const loadingMsg = document.createElement("div");
-    loadingMsg.className = "msg ai";
-    loadingMsg.id = "tempLoadingMsg";
-    loadingMsg.textContent = "هوش مصنوعی در حال پردازش پاسخ...";
-    box.appendChild(loadingMsg);
     box.scrollTop = box.scrollHeight;
+    appendHistory("سوال کاربر: " + text);
 
     try {
       const res = await fetch('/chat', {
@@ -371,18 +364,29 @@
         body: JSON.stringify({ message: text })
       });
       const data = await res.json();
-      
-      // حذف پیام موقت
-      $("tempLoadingMsg").remove();
+
+      if (data.error && data.error.includes("429")) {
+        throw new Error("429");
+      }
 
       const aiMsg = document.createElement("div");
       aiMsg.className = "msg ai";
       aiMsg.textContent = data.response || data.reply || "پاسخی دریافت نشد.";
       box.appendChild(aiMsg);
       box.scrollTop = box.scrollHeight;
+      appendHistory("پاسخ هوش مصنوعی: " + aiMsg.textContent);
     } catch (err) {
-      if ($("tempLoadingMsg")) $("tempLoadingMsg").remove();
-      // مابقی کدهای خطای خودت...
+      const aiMsg = document.createElement("div");
+      aiMsg.className = "msg ai";
+      if (err.message === "429") {
+        aiMsg.textContent = "سهمیه رایگان امروز تمام شده است. فردا دوباره امتحان کنید.";
+      } else {
+        aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
+      }
+      box.appendChild(aiMsg);
+      appendHistory("خطا در چت.");
+    }
+  }
 
   $("sendChatBtn").onclick = sendChat;
   $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
