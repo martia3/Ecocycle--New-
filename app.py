@@ -1,80 +1,96 @@
 import os
-from flask import Flask, render_template, request, jsonify
-from google import genai
+from flask import Flask, request, jsonify
 from PIL import Image
 import io
+import google.generativeai as genai
 
 app = Flask(__name__)
 
-# تنظیم کلاینت گوگل
-client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
+# تنظیمات API Key - حتماً در Render در بخش Environment Variables ست کن
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
+genai.configure(api_key=GOOGLE_API_KEY)
+
+# استفاده از مدل دقیق gemini-3.5-flash مطابق استاندارد پروژه
+model = genai.GenerativeModel('gemini-3.5-flash')
+
+# متغیری برای مدیریت معرفی خودکار در اولین پیام چت
+user_session_state = {"introduced": False}
 
 @app.route('/')
 def index():
-    return render_template('index.html')
+    return "EcoCycle API is running!"
 
-# --- بخش چت (با استراتژی پاسخ فوری و بدون تاخیر) ---
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
-        data = request.get_json()
+        data = request.json
         user_message = data.get('message', '')
         
-        if not user_message:
-            return jsonify({'response': 'پیامی ارسال نشده است.'}), 400
+        # اگر اولین پیام کاربر بود، اول خودش را معرفی می‌کند
+        if not user_session_state["introduced"]:
+            intro_prefix = "من دستیار هوشمند EcoCycle هستم. "
+            user_session_state["introduced"] = True
+            full_prompt = f"{intro_prefix} {user_message}"
+        else:
+            full_prompt = user_message
 
-        # پرامپت مهندسی شده برای حذف هرگونه تاخیر ذهنی در مدل
-        prompt = (
-            f"Instruction: Respond INSTANTLY. No preamble. No 'Thinking' process. "
-            f"You are EcoCycle Assistant. First greeting: 'سلام! من دستیار هوشمند EcoCycle هستم.' "
-            f"Provide a concise, helpful, and natural response to the user. "
-            f"Keep it informative but direct. Do not drag it out. "
-            f"User: {user_message}"
-        )
-        
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=prompt
-        )
-        return jsonify({'response': response.text.strip()})
+        response = model.generate_content(full_prompt)
+        return jsonify({'response': response.text})
 
     except Exception as e:
-        print(f"Chat Error: {e}")
-        return jsonify({'response': 'خطایی در ارتباط رخ داد. دوباره تلاش کن.'}), 200
+        error_msg = str(e)
+        if "503" in error_msg or "UNAVAILABLE" in error_msg:
+            return jsonify({'response': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
+        elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
+        else:
+            return jsonify({'response': "❌ خطای ارتباطی رخ داد. لطفاً کمی بعد دوباره تلاش کنید."}), 200
 
-# --- بخش تحلیل (بدون تغییر در ساختار، فقط برای پایداری) ---
 @app.route('/analyze', methods=['POST'])
-def analyze_image():
+def analyze():
     try:
         action = request.form.get('action')
-        if 'image' not in request.files:
-            return jsonify({'result': 'تصویری یافت نشد.'}), 200
-        
-        file = request.files['image']
-        img_bytes = file.read()
-        image = Image.open(io.BytesIO(img_bytes))
+        image_file = request.files.get('image')
 
-        if action == 'carbon':
-            # فقط میزان کربن
-            prompt = "Output ONLY the estimated carbon footprint in kg CO2e. No other text."
-        else:
-            # تحلیل کامل ۴ موردی
+        if not image_file:
+            return jsonify({'error': 'تصویری یافت نشد'}), 400
+
+        img = Image.open(image_file.stream)
+
+        if action == 'analyze':
+            # ۴ سوال دقیقِ مورد نظر شما برای تحلیل شیء
             prompt = (
-                "Analyze this object immediately and concisely in 4 points: "
-                "1. Name & Material, 2. Usage, 3. Composition, 4. Recycling method. "
-                "Be helpful and direct."
+                "لطفاً به این ۴ سوال درباره تصویر پاسخ دقیق بدهید:\n"
+                "1- این شئ چیست؟\n"
+                "2- از چه موادی تشکیل شده است؟\n"
+                "3- کاربرد آن چیست؟\n"
+                "4- چگونه بازیافت میشود؟\n"
+                "پاسخ را به زبان فارسی، ساختاریافته و روان بنویسید."
             )
+            response = model.generate_content([prompt, img])
+            return jsonify({'analysis': response.text})
 
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=[prompt, image]
-        )
-        
-        return jsonify({'result': response.text.strip()})
+        elif action == 'carbon':
+            # فقط میزان کربن با فرمت خواسته شده
+            prompt = (
+                "میزان ردپای کربن این شئ را برآورد کنید. "
+                "فقط و فقط با فرمت زیر پاسخ دهید و هیچ توضیح اضافه دیگری ننویسید:\n"
+                "میزان کربن حاصل= [مقدار عددی به همراه واحد مثلاً 0.5 kg CO2e]"
+            )
+            response = model.generate_content([prompt, img])
+            return jsonify({'result': response.text})
+
+        else:
+            return jsonify({'result': 'عملیات نامعتبر است.'}), 400
 
     except Exception as e:
-        print(f"Analyze Error: {e}")
-        return jsonify({'result': 'خطا در پردازش. دوباره امتحان کن.'}), 200
+        error_msg = str(e)
+        if "503" in error_msg or "UNAVAILABLE" in error_msg:
+            return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
+        elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
+        else:
+            return jsonify({'result': "❌ خطا در پردازش تصویر. لطفاً دوباره تلاش کنید."}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
