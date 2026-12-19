@@ -6,18 +6,20 @@ from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات کلید API با کلاینت جدید گوگلAPI_KEY = os.getenv("Gimini_API_KEY")
-API_KEY = os.getenv("GEMINI_API_KEY")
+# نام متغیر دقیقاً همان چیزی که گفتی: با حروف بزرگ و Dash
+API_KEY = os.getenv("GIMINI_API-KEY")
 client = genai.Client(api_key=API_KEY)
-# مدل دقیقاً gemini-3.5-flash
-MODEL_NAME = 'gemini-3.5-flash'
 
-# متغیری برای مدیریت معرفی خودکار در اولین پیام چت
+# مدل با حروف بزرگ
+MODEL_NAME = 'GEMINI-3.5-FLASH'
+
+# متغیر برای مدیریت اولین پیام چت
 user_session_state = {"introduced": False}
 
 @app.route('/')
 def index():
-    return render_template('index.html') 
+    # نمایش صفحه اصلی پروژه
+    return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
 def chat():
@@ -25,7 +27,6 @@ def chat():
         data = request.json
         user_message = data.get('message', '')
         
-        # اگر اولین پیام کاربر بود، اول خودش را به عنوان دستیار هوشمند EcoCycle معرفی می‌کند
         if not user_session_state["introduced"]:
             intro_prefix = "من دستیار هوشمند EcoCycle هستم. "
             user_session_state["introduced"] = True
@@ -33,6 +34,7 @@ def chat():
         else:
             full_prompt = user_message
 
+        # دستور برای پاسخگویی بسیار سریع
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=full_prompt
@@ -54,20 +56,20 @@ def analyze():
         action = request.form.get('action')
         image_file = request.files.get('image')
 
+        # شرط اول: اگر تصویری آپلود نشده باشد
         if not image_file:
-            return jsonify({'error': 'تصویری یافت نشد'}), 400
+            return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
 
         img = Image.open(image_file.stream)
 
         if action == 'analyze':
-            # 4 سوال دقیق مورد نظر شما برای تحلیل شیء
+            # ۴ سوال دقیق با تاکید بر جامع بودن
             prompt = (
-                "لطفاً به این ۴ سوال درباره تصویر پاسخ دقیق بدهید:\n"
+                "لطفاً به این ۴ سوال درباره تصویر با پاسخ‌های جامع، کامل و مفید پاسخ بدهید:\n"
                 "1- این شئ چیست؟\n"
                 "2- از چه موادی تشکیل شده است؟\n"
                 "3- کاربرد آن چیست؟\n"
-                "4- چگونه بازیافت میشود؟\n"
-                "پاسخ را به زبان فارسی، ساختاریافته و روان بنویسید."
+                "4- چگونه بازیافت میشود؟"
             )
             response = client.models.generate_content(
                 model=MODEL_NAME,
@@ -76,11 +78,11 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            # فقط میزان کربن با فرمت خواسته شده
+            # فرمت دقیق کربن
             prompt = (
                 "میزان ردپای کربن این شئ را برآورد کنید. "
-                "فقط و فقط با فرمت زیر پاسخ دهید و هیچ توضیح اضافه دیگری ننویسید:\n"
-                "میزان کربن حاصل= [مقدار عددی به همراه واحد مثلاً 0.5 kg CO2e]"
+                "فقط و فقط با فرمت زیر پاسخ دهید:\n"
+                "میزان کربن حاصل= [مقدار عددی]"
             )
             response = client.models.generate_content(
                 model=MODEL_NAME,
@@ -93,8 +95,12 @@ def analyze():
 
     except Exception as e:
         error_msg = str(e)
+        # شرط دوم: اگر در دکمه کربن هم مشکلی در آپلود بود
+        if "image" not in error_msg and not request.files.get('image'):
+             return jsonify({'result': 'چیزی آپلود نشد'}), 200
+             
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
+            return jsonify({'result': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
