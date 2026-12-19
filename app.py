@@ -1,5 +1,5 @@
 import os
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 from PIL import Image
 import io
 from google import genai
@@ -17,7 +17,7 @@ user_session_state = {"introduced": False}
 
 @app.route('/')
 def index():
-    return "EcoCycle API is running!"
+    return render_template('index.html') 
 
 @app.route('/chat', methods=['POST'])
 def chat():
