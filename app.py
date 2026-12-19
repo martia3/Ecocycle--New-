@@ -6,14 +6,14 @@ import io
 
 app = Flask(__name__)
 
-# تنظیم کلاینت گوگل با مدل gemini-3.5-flash
+# تنظیم کلاینت گوگل
 client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-# روت چت متنی (با تاکید بر پاسخ فوق‌العاده سریع)
+# --- بخش چت (متعادل و فوری) ---
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
@@ -23,23 +23,26 @@ def chat():
         if not user_message:
             return jsonify({'response': 'پیامی ارسال نشده است.'}), 400
 
-        # تاکید شدید روی سرعت بالا به گوگل
-        prompt = f"فقط و فقط خیلی خیلی خیلی خیلی سریع و کوتاه پاسخ بده: {user_message}"
+        # پرامپت جدید: معرفی خود + پاسخ کامل اما سریع (بدون زیاده‌گویی بیخود)
+        prompt = (
+            f"تو دستیار هوشمند EcoCycle هستی. "
+            f"بسیار بسیار سریع و فوری پاسخ بده. "
+            f"در ابتدای گفتگو حتماً بگو: 'سلام! من دستیار هوشمند EcoCycle هستم.' "
+            f"پاسخ کاربر را به صورت کامل، مفید و در حد یک پاراگراف کوتاه یا چند جمله بنویس (خیلی خلاصه نکن اما خیلی هم طولانی نکن). "
+            f"سوال کاربر: {user_message}"
+        )
         
         response = client.models.generate_content(
             model='gemini-3.5-flash',
             contents=prompt
         )
-        return jsonify({'response': response.text})
+        return jsonify({'response': response.text.strip()})
 
     except Exception as e:
-        error_msg = str(e)
-        if "429" in error_msg:
-            return jsonify({'response': 'سهمیه رایگان روزانه تمام شده است. فردا امتحان کن!'}), 200
-        else:
-            return jsonify({'response': 'خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.'}), 200
+        print(f"Chat Error: {e}")
+        return jsonify({'response': 'خطایی رخ داد، لطفاً دوباره تلاش کنید.'}), 200
 
-# روت تحلیل تصویر و کربن (فوق‌العاده سریع و مختصر)
+# --- بخش تحلیل تصویر (دقیق و تفکیک شده) ---
 @app.route('/analyze', methods=['POST'])
 def analyze_image():
     try:
@@ -51,10 +54,20 @@ def analyze_image():
         img_bytes = file.read()
         image = Image.open(io.BytesIO(img_bytes))
 
+        # تفکیک دقیق دستورات برای جلوگیری از اشتباه مدل
         if action == 'carbon':
-            prompt = "فقط و فقط خیلی خیلی خیلی خیلی سریع مقدار ردپای کربن را به کیلوگرم CO2e بنویس (توضیح اضافه ممنوع)."
+            # برای کربن فقط مقدار!
+            prompt = "فقط و فقط میزان تخمینی ردپای کربن این شیء را به کیلوگرم CO2e بنویس. هیچ توضیح اضافه‌ای نده."
         else:
-            prompt = "فقط و فقط خیلی خیلی خیلی خیلی سریع در یک خط: ۱. نام و جنس ۲. کاربرد ۳. مواد ۴. بازیافت."
+            # برای تحلیل کلی: ۴ سوال کامل و مفید
+            prompt = (
+                "این شیء را به صورت بسیار کامل و مفید تحلیل کن و دقیقاً به این ۴ مورد پاسخ بده: "
+                "۱. نام و جنس دقیق شیء. "
+                "۲. کاربردهای اصلی آن. "
+                "۳. مواد تشکیل دهنده آن. "
+                "۴. بهترین روش برای بازیافت یا دفع آن. "
+                "پاسخ را با جزئیات مفید ارائه بده."
+            )
 
         response = client.models.generate_content(
             model='gemini-3.5-flash',
@@ -64,11 +77,8 @@ def analyze_image():
         return jsonify({'result': response.text.strip()})
 
     except Exception as e:
-        error_msg = str(e)
-        if "429" in error_msg:
-            return jsonify({'result': 'سهمیه روزانه تمام شده است.'}), 200
-        else:
-            return jsonify({'result': 'خطا در پردازش تصویر. لطفاً دوباره امتحان کنید.'}), 200
+        print(f"Analyze Error: {e}")
+        return jsonify({'result': 'خطا در پردازش تصویر. لطفا دوباره تلاش کنید.'}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
