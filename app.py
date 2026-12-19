@@ -6,12 +6,11 @@ from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات کلید API با کلاینت جدید گوگل
-API_KEY = os.getenv("GOOGLE_API_KEY")
+# تنظیمات کلید API با کلاینت جدید گوگلAPI_KEY = os.getenv("Gimini_API_KEY")
+API_KEY = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=API_KEY)
-
-# استفاده از مدل دقیق gemini-2.5-flash یا gemini-1.5-flash
-MODEL_NAME = 'gemini-1.5-flash'
+# مدل دقیقاً gemini-3.5-flash
+MODEL_NAME = 'gemini-3.5-flash'
 
 # متغیری برای مدیریت معرفی خودکار در اولین پیام چت
 user_session_state = {"introduced": False}
@@ -26,7 +25,7 @@ def chat():
         data = request.json
         user_message = data.get('message', '')
         
-        # اگر اولین پیام کاربر بود، اول خودش را معرفی می‌کند
+        # اگر اولین پیام کاربر بود، اول خودش را به عنوان دستیار هوشمند EcoCycle معرفی می‌کند
         if not user_session_state["introduced"]:
             intro_prefix = "من دستیار هوشمند EcoCycle هستم. "
             user_session_state["introduced"] = True
@@ -61,6 +60,7 @@ def analyze():
         img = Image.open(image_file.stream)
 
         if action == 'analyze':
+            # 4 سوال دقیق مورد نظر شما برای تحلیل شیء
             prompt = (
                 "لطفاً به این ۴ سوال درباره تصویر پاسخ دقیق بدهید:\n"
                 "1- این شئ چیست؟\n"
@@ -76,6 +76,7 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
+            # فقط میزان کربن با فرمت خواسته شده
             prompt = (
                 "میزان ردپای کربن این شئ را برآورد کنید. "
                 "فقط و فقط با فرمت زیر پاسخ دهید و هیچ توضیح اضافه دیگری ننویسید:\n"
