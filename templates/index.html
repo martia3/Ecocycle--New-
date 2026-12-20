@@ -225,7 +225,7 @@
     topicListContainer.appendChild(card);
   });
 
-  // مدیریت دوربین و عکس
+  // مدیریت دوربین و عکس (سازگار با همه دوربین‌ها و بدون خطای حجم)
   let mediaStream = null;
   let currentZoom = 1;
   const videoElem = $("cameraVideo");
@@ -288,11 +288,13 @@
       return;
     }
     const canvas = document.createElement("canvas");
-    canvas.width = videoElem.videoWidth || 300;
-    canvas.height = videoElem.videoHeight || 300;
+    canvas.width = videoElem.videoWidth || 640;
+    canvas.height = videoElem.videoHeight || 480;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(videoElem, 0, 0, canvas.width, canvas.height);
-    previewElem.src = canvas.toDataURL("image/jpeg");
+    
+    // فشرده‌سازی استاندارد برای جلوگیری از خطای حجم بالا
+    previewElem.src = canvas.toDataURL("image/jpeg", 0.8);
     videoElem.hidden = true;
     previewElem.hidden = false;
     placeholderElem.hidden = true;
@@ -309,11 +311,9 @@
     const formData = new FormData();
     formData.append('action', actionType);
     
-    // اگر عکس از گالری است
     if (imageUploader.files[0]) {
       formData.append('image', imageUploader.files[0]);
     }
-    // اگر عکس از دوربین گرفته شده است
     else if (!previewElem.hidden && previewElem.src.startsWith('data:image')) {
       const blob = await (await fetch(previewElem.src)).blob();
       formData.append('image', blob, 'capture.jpg');
@@ -344,18 +344,30 @@
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
   $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
-  // سیستم چت (Chat)
+  // سیستم چت (Chat) همراه با متن «🤖 در حال تحلیل و ارسال ...»
   async function sendChat() {
     const text = $("chatInput").value.trim();
     if (!text) return;
     $("chatInput").value = "";
     const box = $("chatMessages");
+    
     const userMsg = document.createElement("div");
     userMsg.className = "msg user";
     userMsg.textContent = "کاربر: " + text;
     box.appendChild(userMsg);
     box.scrollTop = box.scrollHeight;
     appendHistory("سوال کاربر: " + text);
+
+    // ایجاد باکس موقت برای نمایش «در حال تحلیل و ارسال ...»
+    const loadingId = 'loading-' + Date.now();
+    const loadingMsg = document.createElement("div");
+    loadingMsg.id = loadingId;
+    loadingMsg.className = "msg ai";
+    loadingMsg.style.fontStyle = "italic";
+    loadingMsg.style.color = "#4a90e2";
+    loadingMsg.textContent = "🤖 در حال تحلیل و ارسال ...";
+    box.appendChild(loadingMsg);
+    box.scrollTop = box.scrollHeight;
 
     try {
       const res = await fetch('/chat', {
@@ -364,6 +376,10 @@
         body: JSON.stringify({ message: text })
       });
       const data = await res.json();
+
+      // حذف پیام موقت
+      const loadingElem = document.getElementById(loadingId);
+      if (loadingElem) loadingElem.remove();
 
       if (data.error && data.error.includes("429")) {
         throw new Error("429");
@@ -376,6 +392,9 @@
       box.scrollTop = box.scrollHeight;
       appendHistory("پاسخ هوش مصنوعی: " + aiMsg.textContent);
     } catch (err) {
+      const loadingElem = document.getElementById(loadingId);
+      if (loadingElem) loadingElem.remove();
+
       const aiMsg = document.createElement("div");
       aiMsg.className = "msg ai";
       if (err.message === "429") {
@@ -384,6 +403,7 @@
         aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
       }
       box.appendChild(aiMsg);
+      box.scrollTop = box.scrollHeight;
       appendHistory("خطا در چت.");
     }
   }
@@ -396,16 +416,15 @@
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     recognition = new SpeechRecognition();
-    recognition.lang = 'fa-IR'; // تنظیم روی فارسی
+    recognition.lang = 'fa-IR';
     recognition.interimResults = false;
 
     recognition.onresult = event => {
       const speechToText = event.results[0][0].transcript;
-      $("chatInput").value = speechToText; // متن فارسی در کادر قرار می‌گیرد
+      $("chatInput").value = speechToText;
       $("voiceBar").classList.remove("active");
       appendHistory("تشخیص گفتار صوتی: " + speechToText);
       
-      // ارسال خودکار پیام بعد از تشخیص کامل صدا
       setTimeout(() => {
         sendChat();
       }, 500);
@@ -428,7 +447,7 @@
     }
     try {
       recognition.start();
-      $("voiceBar").classList.add("active"); // نمایش وضعیت فعال بودن میکروفون
+      $("voiceBar").classList.add("active");
       appendHistory("میکروفون فعال شد و در حال گوش دادن است...");
     } catch (e) { 
       $("voiceBar").classList.remove("active"); 
