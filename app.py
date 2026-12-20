@@ -104,7 +104,7 @@ def analyze():
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
-            return jsonify({'result': "❌ خطا در پردازش تصویر. لطفاً دوباره تلاش کنید."}), 200
+            return jsonify({'response': f"❌ ارور واقعی: {str(e)}"}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
