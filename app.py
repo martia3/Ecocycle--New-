@@ -42,20 +42,12 @@ def chat():
 
     except Exception as e:
         error_msg = str(e)
-        
-        # ۱. اگر کاربر خیلی سریع و پشت سر هم پیام داد (خطای سهمیه یا Rate Limit)
         if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'response': "⚠️ شما خیلی سریع پیام می‌فرستید! لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید."}), 200
-        
-        # ۲. اگر سرور گوگل موقتاً قطع یا شلوغ بود (خطای ۵۰۳)
         elif "503" in error_msg or "UNAVAILABLE" in error_msg:
             return jsonify({'response': "⚠️ سرورهای هوش مصنوعی در حال حاضر خیلی شلوغ هستند. لطفاً کمی صبر کنید."}), 200
-
-        # ۳. اگر مشکل از سمت اینترنت یا اتصال به سرور بود
         elif "Connection" in error_msg or "Network" in error_msg:
             return jsonify({'response': "🌐 مشکل در اتصال به اینترنت است. لطفاً اتصال خود را چک کنید."}), 200
-
-        # ۴. اگر یک خطای دیگه بود، دلیل واقعی رو به فارسی نشون بده
         else:
             return jsonify({'response': f"❌ متاسفانه مشکلی پیش آمده: {error_msg}"}), 200
 
@@ -114,11 +106,9 @@ def analyze():
              return jsonify({'result': 'چیزی آپلود نشد'}), 200
              
         if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'result': "⚠️ شما خیلی سریع درخواست دادید! لطفاً چند ثانیه صبر کنید."}), 200
+            return jsonify({'result': "⌛ شما خیلی سریع درخواست دادید! لطفاً چند ثانیه صبر کنید."}), 200
         elif "503" in error_msg or "UNAVAILABLE" in error_msg:
             return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
-        elif "Connection" in error_msg or "Network" in error_msg:
-            return jsonify({'result': "🌐 مشکل در اتصال به اینترنت است."}), 200
         else:
             return jsonify({'result': f"❌ خطای تحلیل: {error_msg}"}), 200
 
