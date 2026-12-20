@@ -27,17 +27,19 @@ def chat():
         data = request.json
         user_message = data.get('message', '')
         
+        # بررسی اینکه آیا اولین پیام کاربر است یا خیر
         if not user_session_state["introduced"]:
-            intro_prefix = "من دستیار هوشمند EcoCycle هستم. "
+            # دستور برای اولین پیام: معرفی خود + درخواست پاسخ جامع و سریع
+            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle هستم. پاسخ را بسیار سریع و با جزئیات کامل و جامع ارائه دهید. "
+            full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
-            full_prompt = f"{intro_prefix} {user_message}"
         else:
-            full_prompt = user_message
+            # برای پیام‌های بعدی: تاکید روی سرعت و جامع بودن
+            full_prompt = f"لطفاً بسیار سریع و با پاسخ جامع و کامل پاسخ دهید: {user_message}"
 
-        # دستور به هوش مصنوعی برای پاسخگویی بسیار سریع
         response = client.models.generate_content(
             model=MODEL_NAME,
-            contents=f"Respond extremely fast: {full_prompt}"
+            contents=full_prompt
         )
         return jsonify({'response': response.text})
 
@@ -48,7 +50,6 @@ def chat():
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
-            # نمایش خطای غیرمنتظره برای کاربر
             return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
 
 @app.route('/analyze', methods=['POST'])
