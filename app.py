@@ -57,14 +57,24 @@ def analyze():
         action = request.form.get('action')
         image_file = request.files.get('image')
 
-        # شرط اول: چک کردن آپلود نشدن تصویر
+        # ۱. بررسی آپلود نشدن تصویر
         if not image_file:
             return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
 
+        # ۲. باز کردن تصویر
         img = Image.open(image_file.stream)
 
+        max_size = (1024, 1024)
+        if img.height > max_size[1] or img.width > max_size[0]:
+            img.thumbnail(max_size, Image.Resampling.LANCZOS)
+        
+        # تبدیل به RGB برای کاهش حجم و جلوگیری از خطای فرمت (مثلاً برای عکس‌های PNG شفاف)
+        if img.mode != "RGB":
+            img = img.convert("RGB")
+        # -------------------------------------------------------
+
         if action == 'analyze':
-            # ۴ سوال دقیق با تاکید بر پاسخ جامع و کامل
+            # ۴ سوال دقیق و جامع برای تحلیل کامل
             prompt = (
                 "لطفاً به این ۴ سوال با پاسخ‌های بسیار جامع، کامل و مفید پاسخ دهید:\n"
                 "1- این شئ چیست؟\n"
@@ -79,7 +89,7 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            # بخش کربن: فقط و فقط میزان کربن حاصل
+            # تحلیل کربن (بسیار سریع)
             prompt = (
                 "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
                 "میزان کربن حاصل= [مقدار]"
@@ -95,16 +105,15 @@ def analyze():
 
     except Exception as e:
         error_msg = str(e)
-        # مدیریت خطاهای مربوط به آپلود در بخش کربن
+        # مدیریت خطاهای احتمالی
         if not request.files.get('image'):
              return jsonify({'result': 'چیزی آپلود نشد'}), 200
              
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
+            return jsonify({'result': "⚠️ لطفا پشت سر هم پیغام نگزارید! پس از 3الی5 ثانیه دوباره تلاش کنید!..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
-            # نمایش خطای غیرمنتظره برای کاربر
             return jsonify({'result': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
 
 if __name__ == '__main__':
