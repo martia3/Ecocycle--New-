@@ -10,8 +10,7 @@ app = Flask(__name__)
 API_KEY = os.getenv("GIMINI_API-KEY")
 client = genai.Client(api_key=API_KEY)
 
-# مدل دقیقاً با حروف بزرگ طبق درخواست شما
-MODEL_NAME = 'GEMINI-3.5-FLASH'
+MODEL_NAME = 'gemini-3.5-flash'
 
 # مدیریت وضعیت برای معرفی در اولین پیام
 user_session_state = {"introduced": False}
