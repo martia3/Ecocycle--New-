@@ -29,12 +29,12 @@ def chat():
         # مدیریت معرفی در اولین پیام
         if not user_session_state["introduced"]:
             # معرفی دقیق با کلمه "بازیافت" + دستور به پاسخ مفید و مستقیم
-            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle بازیافت هستم. پاسخ را مفید، کامل و بدون مقدمه‌چینی‌های طولانی ارائه دهید. "
+            intro_instruction = "در اولین پیام  خود حتماً بگویید: من دستیار هوشمند EcoCycle بازیافت هستم. پاسخ را مفید، کامل و بدون مقدمه‌چینی‌های طولانی ارائه دهید. "
             full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
-            full_prompt = f"به صورت مفید، مستقیم و بدون حاشیه پاسخ دهید: {user_message}"
+            full_prompt = f"لطفا و لطفا بسیار بسیار سریع سریع پاخ بده  به صورت مفید، مستقیم دریک آن و بدون حاشیه(درصد کم) پاسخ دهید: {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -42,14 +42,22 @@ def chat():
         )
         return jsonify({'response': response.text})
 
-    except Exception as e:
+        except Exception as e:
         error_msg = str(e)
-        if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'response': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
-        elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
+        
+        # ۱. اگر کاربر خیلی سریع و پشت سر هم پیام داد (خطای سهمیه یا Rate Limit)
+        if "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+            return jsonify({'response': "⚠️ شما خیلی سریع پیام می‌فرستید! لطفاً چند ثانیه صبر کنید و دوباره تلاش کنید ! باسپاس!"}), 200
+
+        elif "503" in error_msg or "UNAVAILABLE" in error_msg:
+            return jsonify({'response': "⚠️ سرورهای هوش مصنوعی در حال حاضر خیلی شلوغ هستند. لطفاً کمی صبر کنید."}), 200
+
+        elif "Connection" in error_msg or "Network" in error_msg:
+            return jsonify({'response': "🌐 مشکل در اتصال به اینترنت است. لطفاً اتصال خود را چک کنید."}), 200
+
         else:
-            return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
+            return jsonify({'response': f"❌ متاسفانه مشکلی پیش آمده: {error_msg}"}), 200
+            
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
