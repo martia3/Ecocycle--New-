@@ -30,12 +30,12 @@ def chat():
         # بررسی اینکه آیا اولین پیام کاربر است یا خیر
         if not user_session_state["introduced"]:
             # دستور برای اولین پیام: معرفی خود + درخواست پاسخ جامع و سریع
-            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle هستم. پاسخ را بسیار سریع و با جزئیات کامل و جامع ارائه دهید. "
+            intro_instruction = "در ابتدای پاسخ خود حتما حتما !!!ً بگویید: من دستیار هوشمند EcoCycle هستم. پاسخ را بسیار سریع و با جزئیات کامل و جامع ارائه دهید. "
             full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید روی سرعت و جامع بودن
-            full_prompt = f"لطفاً بسیاربسیار!! سریع !! و با پاسخ مفید و بدون حاشیه ( درصدش کم باشد ) پاسخ دهید: {user_message}"
+            full_prompt = f"لطفاً بسیاربسیار!! سریع !! و با پاسخ مفید و بدون حاشیه ( درصدش کم باشد نه اونقدر کم متوسط ) پاسخ دهید: {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
