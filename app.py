@@ -34,7 +34,7 @@ def chat():
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
-            full_prompt = f" لطفا! لطفا! بسیار بسیار بسیار سریع در 3 ثانیه پاسخ بده!! به صورت مفید، مستقیم و بدون حاشیه پاسخ دهید : {user_message}"
+            full_prompt = f"به صورت مفید، مستقیم و بدون حاشیه پاسخ دهید: {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -45,7 +45,7 @@ def chat():
     except Exception as e:
         error_msg = str(e)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'response': "⚠️ پشن سر هم پیغام ندید!، لطفاً کمی صبور باشید وبعد 5 ثانیه دوباره تلاش کنید..."}), 200
+            return jsonify({'response': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
