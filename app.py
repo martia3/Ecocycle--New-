@@ -10,7 +10,7 @@ app = Flask(__name__)
 API_KEY = os.getenv("GIMINI_API-KEY")
 client = genai.Client(api_key=API_KEY)
 
-MODEL_NAME = 'gemini-3.5-flash'
+MODEL_NAME = 'gemini-2.5-flash'
 
 # مدیریت وضعیت برای معرفی در اولین پیام
 user_session_state = {"introduced": False}
