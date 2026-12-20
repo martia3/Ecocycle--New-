@@ -35,7 +35,7 @@ def chat():
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
-            full_prompt = f"لطفا و لطفا بسیار سریع  به صورت مفید، مستقیم و بدون حاشیه=زیاد حاشیه نرود! پاسخ دهید : {user_message}"
+            full_prompt = f"لطفا !لطفا ! بسیاربسیار سریع!  و به صورت مفید، مستقیم و بدون حاشیه=زیاد حاشیه نرود! پاسخ دهید : {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
