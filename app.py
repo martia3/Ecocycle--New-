@@ -10,7 +10,8 @@ app = Flask(__name__)
 API_KEY = os.getenv("GIMINI_API-KEY")
 client = genai.Client(api_key=API_KEY)
 
-MODEL_NAME = 'gemini-2.5-flash'
+# مدل دقیقاً نسخه 3.5 مورد نظر شما (با فرمت استاندارد گوگل)
+MODEL_NAME = 'gemini-3.5-flash'
 
 # مدیریت وضعیت برای معرفی در اولین پیام
 user_session_state = {"introduced": False}
@@ -47,7 +48,7 @@ def chat():
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
-            # نمایش ارور برای کاربر در صورت بروز خطاهای غیرمنتظره
+            # نمایش خطای غیرمنتظره برای کاربر
             return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
 
 @app.route('/analyze', methods=['POST'])
@@ -71,7 +72,6 @@ def analyze():
                 "3- از چه موادی تشکیل شده است؟\n"
                 "4- چگونه بازیافت می‌شود؟"
             )
-            # دستور برای سرعت بالا
             response = client.models.generate_content(
                 model=MODEL_NAME,
                 contents=[prompt, img]
@@ -100,7 +100,7 @@ def analyze():
              return jsonify({'result': 'چیزی آپلود نشد'}), 200
              
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'result': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید..."}), 200
+            return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
