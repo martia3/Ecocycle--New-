@@ -302,8 +302,8 @@
     appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
   };
   
+  // --- شروع بخش اصلاح شده تحلیل تصویر ---
 
-    // ۱. اول این تابع جدید رو دقیقا قبل از sendAnalysisRequest اضافه کن
   async function prepareImageForAnalysis(source) {
     const image = new Image();
     image.src = URL.createObjectURL(source);
@@ -311,7 +311,7 @@
     try {
       await new Promise((resolve, reject) => {
         image.onload = resolve;
-        image.onerror = () => reject(new Error("فرمت تصویر پشتیبانی نمی‌شود."));
+        image.onerror = () => reject(new Error("Image load error"));
       });
 
       const maxSide = 1024;
@@ -326,15 +326,17 @@
       return await new Promise((resolve, reject) => {
         canvas.toBlob(blob => {
           if (blob) resolve(blob);
-          else reject(new Error("تبدیل تصویر انجام نشد."));
-        }, "image/jpeg", 0.82);
+          else reject(new Error("Blob creation error"));
+        }, "image/jpeg", 0.8);
       });
+    } catch (err) {
+      console.error("Preparation error:", err);
+      return null;
     } finally {
       URL.revokeObjectURL(image.src);
     }
   }
 
-  // ۲. حالا این تابع اصلاح شده رو جایگزین تابع قدیمی کن
   async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
@@ -342,25 +344,24 @@
 
     const formData = new FormData();
     formData.append('action', actionType);
-    
+
     try {
       let imageBlob = null;
 
-      // بررسی فایل آپلود شده یا عکسی که از دوربین/پیش‌نمایش گرفته شده
+
       if (imageUploader.files[0]) {
         imageBlob = await prepareImageForAnalysis(imageUploader.files[0]);
-      }
+      } 
+
       else if (!previewElem.hidden && previewElem.src) {
-        // اگر عکس از طریق دوربین گرفته شده باشد (بصری در previewElem)
         const response = await fetch(previewElem.src);
         const sourceBlob = await response.blob();
         imageBlob = await prepareImageForAnalysis(sourceBlob);
       }
 
-      // اگر هیچ عکسی نبود، پیغام خطا بده
       if (!imageBlob) {
         resultDiv.textContent = "چیزی آپلود نشد";
-        appendHistory("خطا: تصویری برای تحلیل یافت نشد.");
+        appendHistory("خطا: تصویری یافت نشد.");
         return;
       }
 
@@ -370,6 +371,7 @@
         method: 'POST',
         body: formData
       });
+      
       const data = await res.json();
 
       if (data.error && data.error.includes("429")) {
@@ -381,8 +383,9 @@
       const resultText = data.analysis || data.result || "تحلیل انجام شد.";
       resultDiv.textContent = resultText;
       appendHistory("نتیجه تحلیل:\n" + resultText);
+
     } catch (e) {
-      console.error(e);
+      console.error("Analysis request failed:", e);
       resultDiv.textContent = "خطا در ارتباط با سرور.";
       appendHistory("خطای اتصال در بخش تحلیل.");
     }
@@ -391,7 +394,6 @@
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
   $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
-  // سیستم چت (Chat) همراه با متن «🤖 در حال تحلیل و ارسال ...»
   async function sendChat() {
     const text = $("chatInput").value.trim();
     if (!text) return;
