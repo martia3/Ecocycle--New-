@@ -1,4 +1,3 @@
-import os
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
 import io
@@ -30,12 +29,12 @@ def chat():
         # مدیریت معرفی در اولین پیام
         if not user_session_state["introduced"]:
             # معرفی دقیق با کلمه "بازیافت" + دستور به پاسخ مفید و مستقیم
-            intro_instruction ="(اکوسایکل)EcoCycleهستم بدون مقدمه چینی زیاد فوریی در پیاغام اول خودوتو حتما معرفی کن و در معرفی بگو من دستیار هوشمند . "
+            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle بازیافت هستم. پاسخ را لطفا بسیار سریع و  مفید، کامل و بدون مقدمه‌چینی‌های طولانی ارائه دهید. "
             full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
-            full_prompt = f"لطفا !لطفا! بسیار سریع به صورت مفید، مستقیم و حاشیه زیاد(مثل چت جی چی تی) نباشه ! پاسخ دهید : {user_message}"
+            full_prompt = f"لطفا !لطفا ! بسیاربسیار سریع در یک آن!  و به صورت مفید، مستقیم و بدون حاشیه=زیاد حاشیه نرود! پاسخ دهید : {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -51,6 +50,7 @@ def chat():
             return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
             return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
+
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
