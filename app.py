@@ -3,8 +3,8 @@ import base64
 import io
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
-from mistralai import Mistral
-# --- بخش اصلاح شده برای جلوگیری از ImportError ---
+from mistralai.client import Mistral
+
 try:
     # روش استاندارد نسخه جدید
     from mistralai import Mistral

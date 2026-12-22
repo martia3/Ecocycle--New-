@@ -1,4 +1,4 @@
-Flask
-Pillow
-mistralai>=2.0.0
+mistralai==1.5.2
+flask
 gunicorn
+pillow
