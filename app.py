@@ -30,12 +30,12 @@ def chat():
         # مدیریت معرفی در اولین پیام
         if not user_session_state["introduced"]:
             # معرفی دقیق با کلمه "بازیافت" + دستور به پاسخ مفید و مستقیم
-            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle بازیافت هستم!!. پاسخ را مفید، کامل و بدون مقدمه‌چینی‌های طولانی ارائه دهید. "
+            intro_instruction = intro_instruction = "(اکوسایکل)EcoCycle هستم!! پاسخ را مفیدوکامل بدون مقدمه چینی های طولانی ارائه دهید و حتما حتما فقط در اولین پیغام خود بگویید من دستیار هوشمند"
             full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
-            full_prompt = f"لطفا لطفا!! بسیار سریع به صورت مفید، مستقیم و بدون حاشیه زیاد پاسخ دهید : {user_message}"
+            full_prompt = f"لطفا لطفا!! بسیار سریع(در یک آن واحد) به صورت مفید، مستقیم و بدون حاشیه زیاد پاسخ دهید : {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
