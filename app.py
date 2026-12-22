@@ -1,101 +1,131 @@
 import os
-import base64
-import io
-import requests
+import time
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
+import io
+from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات اصلی
-MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
-MODEL_NAME = "pixtral-12b-2409"
-MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
+# تنظیمات کلید API
+API_KEY = os.getenv("GIMINI_API-KEY")
+client = genai.Client(api_key=API_KEY)
 
-def encode_image_to_base64(image_file):
-    image = Image.open(image_file)
-    image.thumbnail((1024, 1024))
-    buffer = io.BytesIO()
-    image.convert("RGB").save(buffer, format="JPEG")
-    return base64.b64encode(buffer.getvalue()).decode('utf-8')
+# مدل دقیق نسخه ۳.۵
+MODEL_NAME = 'gemini-3.5-flash'
+
+# مدیریت وضعیت برای معرفی در اولین پیام چت
+user_session_state = {"introduced": False}
+
+# --- تابع کمکی برای تلاش مجدد (این نجات‌دهنده توئه!) ---
+def call_gemini_with_retry(prompt, image=None, max_retries=3):
+    """
+    این تابع سعی می‌کنه درخواست رو بفرسته. اگر با خطای شلوغی (503) یا سهمیه (429) روبرو شد،
+    تا ۳ بار با فاصله زمانی (Backoff) دوباره تلاش می‌کنه.
+    """
+    for attempt in range(max_retries):
+        try:
+            if image:
+                response = client.models.generate_content(model=MODEL_NAME, contents=[prompt, image])
+            else:
+                response = client.models.generate_content(model=MODEL_NAME, contents=prompt)
+            return response.text
+        except Exception as e:
+            error_msg = str(e)
+            # اگر خطا مربوط به شلوغی یا محدودیت بود
+            if "503" in error_msg or "UNAVAILABLE" in error_msg or "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
+                if attempt < max_retries - 1:
+                    time.sleep(3 * (attempt + 1))  # صبر کردن (۳، ۶، ۹ ثانیه) و تلاش مجدد
+                    continue
+                else:
+                    # اگر بعد از ۳ بار هم نشد، پیام مناسب رو برگردون
+                    if "429" in error_msg:
+                        return "LIMIT_REACHED"
+                    return "BUSY"
+            else:
+                # اگر خطای دیگه بود (مثل خطای کدنویسی)، همون رو برگردون
+                raise e
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-@app.route('/analyze', methods=['POST'])
-def analyze():
-    # ۱. چک کردن فایل آپلود شده
-    if 'file' not in request.files or request.files['file'].filename == '':
-        return jsonify({"error": "چیزی آپلود نشد"}), 400
-    
-    # ۲. چک کردن API Key در محیط Render
-    if not MISTRAL_API_KEY:
-        return jsonify({"error": "خطای پیکربندی: MISTRAL_API_KEY در Render یافت نشد!"}), 500
-
+@app.route('/chat', methods=['POST'])
+def chat():
     try:
-        file = request.files['file']
-        base64_image = encode_image_to_base64(file)
+        data = request.json
+        user_message = data.get('message', '')
         
-        payload = {
-            "model": MODEL_NAME,
-            "messages": [
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "text",
-                            "text": (
-                                "لطفاً این تصویر را تحلیل کن و به سوالات زیر پاسخ بده. "
-                                "پاسخ‌ها باید دقیقاً به زبان فارسی باشند.\n\n"
-                                "1. این شیء چیست؟\n"
-                                "2. وضعیت سلامت/نظافت آن چگونه است؟\n"
-                                "3. آیا قابل بازیافت است؟\n"
-                                "4. میزان کربن تقریبی حاصل از تخریب آن چقدر است؟ (با فرمت: میزان کربن حاصل= [مقدار])"
-                            )
-                        },
-                        {
-                            "type": "image_url",
-                            "image_url": f"data:image/jpeg;base64,{base64_image}"
-                        }
-                    ]
-                }
-            ]
-        }
+        if not user_session_state["introduced"]:
+            intro_instruction = "(EcoCycle) هستم!! پاسخ را مفید و مستقیم ارائه دهید. در اولین پیام حتما بگویید من دستیار هوشمند EcoCycle هستم."
+            full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
+            user_session_state["introduced"] = True
+        else:
+            full_prompt = f"بسیار سریع و مفید پاسخ دهید: {user_message}"
 
-        # ۳. ارسال درخواست به Mistral
-        response = requests.post(
-            MISTRAL_URL,
-            headers={
-                "Authorization": f"Bearer {MISTRAL_API_KEY}",
-                "Content-Type": "application/json"
-            },
-            json=payload,
-            timeout=60
-        )
+        result = call_gemini_with_retry(full_prompt)
 
-        # ۴. اگر Mistral خطایی داد (مثل کلید اشتباه یا مدل نامعتبر)
-        if not response.ok:
-            try:
-                # سعی می‌کنیم پیام خطای خودِ Mistral را بفهمیم
-                mistral_error = response.json()
-                error_msg = mistral_error.get('error', {}).get('message', 'خطای نامشخص از سمت Mistral')
-                return jsonify({"error": f"خطای هوش مصنوعی: {error_msg}"}), response.status_code
-            except:
-                return jsonify({"error": f"خطای سرور Mistral (کد: {response.status_code})"}), response.status_code
-
-        # ۵. اگر همه چیز درست بود
-        data = response.json()
-        answer = data['choices'][0]['message']['content']
-        
-        if not answer:
-            return jsonify({"error": "پاسخ خالی از سمت مدل برگشت"}), 500
-
-        return jsonify({"answer": answer})
+        if result == "BUSY":
+            return jsonify({'response': "⚠️ سیستم کمی شلوغ است، لطفاً چند ثانیه صبر کنید و دوباره بپرسید..."}), 200
+        elif result == "LIMIT_REACHED":
+            return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً فردا دوباره امتحان کنید."}), 200
+        else:
+            return jsonify({'response': result})
 
     except Exception as e:
-        # این بخش اگر کد پایتون کرش کند، علت را به تو می‌گوید
-        return jsonify({"error": f"خطای داخلی سیستم: {str(e)}"}), 500
+        return jsonify({'response': f"❌ خطا: {str(e)}"}), 500
+
+
+@app.route('/analyze', methods=['POST'])
+def analyze():
+    try:
+        action = request.form.get('action')
+        image_file = request.files.get('image')
+
+        if not image_file:
+            return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
+
+        img = Image.open(image_file.stream)
+        # ریسایز کردن برای جلوگیری از تایم‌اوت در رندر (بسیار مهم)
+        img.thumbnail((1024, 1024))
+        img_io = io.BytesIO()
+        img.save(img_io, 'JPEG')
+        img_io.seek(0)
+        img_for_gemini = Image.open(img_io)
+
+        if action == 'analyze':
+            prompt = (
+                "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع، کامل و مفید پاسخ دهید:\n"
+                "1- این شئ چیست؟\n"
+                "2- کاربرد آن چیست؟\n"
+                "3- از چه موادی تشکیل شده است؟\n"
+                "4- چگونه بازیافت می‌شود؟"
+            )
+            result = call_gemini_with_retry(prompt, img_for_gemini)
+            
+            if result == "BUSY":
+                return jsonify({'analysis': "⚠️ سیستم شلوغ است، لطفاً چند ثانیه صبر کنید..."}), 200
+            elif result == "LIMIT_REACHED":
+                return jsonify({'analysis': "⌛ سهمیه تحلیل تصویر تمام شد."}), 200
+            return jsonify({'analysis': result})
+
+        elif action == 'carbon':
+            prompt = "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید: میزان کربن حاصل= [مقدار]"
+            result = call_gemini_with_retry(prompt, img_for_gemini)
+            
+            if result == "BUSY":
+                return jsonify({'result': "⚠️ سیستم شلوغ است..."}), 200
+            elif result == "LIMIT_REACHED":
+                return jsonify({'result': "⌛ سهمیه تمام شد."}), 200
+            return jsonify({'result': result})
+
+        else:
+            return jsonify({'result': 'عملیات نامعتبر است.'}), 400
+
+    except Exception as e:
+        if not request.files.get('image'):
+             return jsonify({'result': 'چیزی آپلود نشد'}), 200
+        return jsonify({'result': f"❌ خطا: {str(e)}"}), 500
 
 if __name__ == '__main__':
-    app.run(debug=False)
+    app.run(host='0.0.0.0', port=5000)
