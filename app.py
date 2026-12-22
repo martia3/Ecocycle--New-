@@ -7,6 +7,7 @@ from PIL import Image
 
 app = Flask(__name__)
 
+# تنظیمات اصلی
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
 MODEL_NAME = "pixtral-12b-2409"
 MISTRAL_URL = "https://api.mistral.ai/v1/chat/completions"
@@ -24,11 +25,13 @@ def index():
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
+    # ۱. چک کردن فایل آپلود شده
     if 'file' not in request.files or request.files['file'].filename == '':
         return jsonify({"error": "چیزی آپلود نشد"}), 400
     
+    # ۲. چک کردن API Key در محیط Render
     if not MISTRAL_API_KEY:
-        return jsonify({"error": "کلید API تنظیم نشده است"}), 500
+        return jsonify({"error": "خطای پیکربندی: MISTRAL_API_KEY در Render یافت نشد!"}), 500
 
     try:
         file = request.files['file']
@@ -60,6 +63,7 @@ def analyze():
             ]
         }
 
+        # ۳. ارسال درخواست به Mistral
         response = requests.post(
             MISTRAL_URL,
             headers={
@@ -70,19 +74,28 @@ def analyze():
             timeout=60
         )
 
+        # ۴. اگر Mistral خطایی داد (مثل کلید اشتباه یا مدل نامعتبر)
         if not response.ok:
-            return jsonify({"error": f"خطای ارتباط با هوش مصنوعی: {response.status_code}"}), 502
+            try:
+                # سعی می‌کنیم پیام خطای خودِ Mistral را بفهمیم
+                mistral_error = response.json()
+                error_msg = mistral_error.get('error', {}).get('message', 'خطای نامشخص از سمت Mistral')
+                return jsonify({"error": f"خطای هوش مصنوعی: {error_msg}"}), response.status_code
+            except:
+                return jsonify({"error": f"خطای سرور Mistral (کد: {response.status_code})"}), response.status_code
 
+        # ۵. اگر همه چیز درست بود
         data = response.json()
         answer = data['choices'][0]['message']['content']
         
         if not answer:
-            return jsonify({"error": "خطا در تحلیل تصویر"}), 500
+            return jsonify({"error": "پاسخ خالی از سمت مدل برگشت"}), 500
 
         return jsonify({"answer": answer})
 
     except Exception as e:
-        return jsonify({"error": f"خطای سیستم: {str(e)}"}), 500
+        # این بخش اگر کد پایتون کرش کند، علت را به تو می‌گوید
+        return jsonify({"error": f"خطای داخلی سیستم: {str(e)}"}), 500
 
 if __name__ == '__main__':
     app.run(debug=False)
