@@ -1,17 +1,18 @@
 import os
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
-import io
 from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات کلید API
-API_KEY = os.getenv("GIMINI_API-KEY")
+API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not API_KEY:
+    raise RuntimeError("GEMINI_API_KEY در تنظیمات Render تعریف نشده است")
+
 client = genai.Client(api_key=API_KEY)
 
-# مدل دقیق نسخه ۳.۵ که تست کردیم و عالی جواب داد
-MODEL_NAME = 'gemini-3.5-flash'
+MODEL_NAME = "gemini-2.5-flash"
 
 # مدیریت وضعیت برای معرفی در اولین پیام چت
 user_session_state = {"introduced": False}
