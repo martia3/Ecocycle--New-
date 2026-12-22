@@ -6,42 +6,16 @@ from google import genai
 
 app = Flask(__name__)
 
-# تنظیمات کلید API
+API
 API_KEY = os.getenv("GIMINI_API-KEY")
 client = genai.Client(api_key=API_KEY)
-
-# مدل دقیق نسخه ۳.۵ که تست کردیم و عالی جواب داد
 MODEL_NAME = 'gemini-3.5-flash'
 
-# مدیریت وضعیت برای معرفی در اولین پیام چت
 user_session_state = {"introduced": False}
 
 @app.route('/')
 def index():
-    # نمایش صفحه اصلی پروژه
-    return render_template('index.html')
 
-import os
-from flask import Flask, request, jsonify, render_template
-from PIL import Image
-import io
-from google import genai
-
-app = Flask(__name__)
-
-# تنظیمات کلید API
-API_KEY = os.getenv("GIMINI_API-KEY")
-client = genai.Client(api_key=API_KEY)
-
-# مدل دقیق نسخه ۳.۵ که تست کردیم و عالی جواب داد
-MODEL_NAME = 'gemini-3.5-flash'
-
-# مدیریت وضعیت برای معرفی در اولین پیام چت
-user_session_state = {"introduced": False}
-
-@app.route('/')
-def index():
-    # نمایش صفحه اصلی پروژه
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
@@ -49,16 +23,14 @@ def chat():
     try:
         data = request.json
         user_message = data.get('message', '')
-        
-        # بررسی اینکه آیا اولین پیام کاربر است یا خیر
+  
         if not user_session_state["introduced"]:
-            # دستور برای اولین پیام: معرفی خود + درخواست پاسخ جامع و سریع
-            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle هستم. پاسخ را بسیار سریع و با جزئیات کامل و جامع ارائه دهید. "
+
+            intro_instruction = "در ابتدای پاسخ خود حتماً بگویید: من دستیار هوشمند EcoCycle هستم!!. پاسخ را بسیار سریع و با جزئیات کامل و جامع ارائه دهید. "
             full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
-            # برای پیام‌های بعدی: تاکید روی سرعت و جامع بودن
-            full_prompt = f"لطفاً بسیار سریع و با پاسخ جامع و کامل پاسخ دهید: {user_message}"
+            full_prompt = f"لطفاً بسیار! بسیار  سریع پاسخ دهید بدون مقدمه چینی طوالانی اما خود را حتما د اکوسایکل معرفی کنید و با بدون حاشیه زیاد!: {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
@@ -75,20 +47,20 @@ def chat():
         else:
             return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
 
+
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:
         action = request.form.get('action')
         image_file = request.files.get('image')
 
-        # شرط اول: چک کردن آپلود نشدن تصویر (دست به اینجا نزدم)
         if not image_file:
             return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
 
         img = Image.open(image_file.stream)
 
         if action == 'analyze':
-            # ۴ سوال دقیق شما (کاملاً دست‌نخورده و عالی)
+
             prompt = (
                 "لطفاً به این ۴ سوال با پاسخ‌های بسیار جامع، کامل و مفید پاسخ دهید:\n"
                 "1- این شئ چیست؟\n"
@@ -103,7 +75,6 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            # بخش کربن (دست‌نخورده)
             prompt = (
                 "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
                 "میزان کربن حاصل= [مقدار]"
@@ -131,5 +102,4 @@ def analyze():
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
-
 
