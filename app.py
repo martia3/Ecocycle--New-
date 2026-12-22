@@ -1,116 +1,89 @@
 import os
-import io
 import base64
+import io
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
-from mistralai import Mistral
+from mistralai import Mistral  # اصلاح شد: مستقیم از mistralai وارد می‌شود
 
 app = Flask(__name__)
 
-# تنظیمات کلید API - حتما در Render با نام MISTRAL_API_KEY ست شود
+# تنظیمات API
 MISTRAL_API_KEY = os.getenv("MISTRAL_API_KEY")
+# استفاده از Pixtral برای تحلیل تصویر و متن
+MODEL_NAME = "pixtral-12b-2409" 
+
 client = Mistral(api_key=MISTRAL_API_KEY)
 
-# مدل مخصوص تحلیل تصویر
-MODEL_NAME = 'pixtral-12b-2409'
-
-# مدیریت وضعیت برای معرفی در اولین پیام چت
-user_session_state = {"introduced": False}
+def encode_image_to_base64(image_file):
+    """تبدیل فایل آپلود شده به فرمت base64 برای ارسال به Mistral"""
+    image = Image.open(image_file)
+    # تغییر اندازه برای بهینه‌سازی سرعت و رعایت محدودیت‌ها
+    image.thumbnail((1024, 1024))
+    
+    buffer = io.BytesIO()
+    # تبدیل به JPEG برای سازگاری بیشتر
+    image.convert("RGB").save(buffer, format="JPEG")
+    return base64.b64encode(buffer.getvalue()).decode('utf-8')
 
 @app.route('/')
 def index():
     return render_template('index.html')
 
-@app.route('/chat', methods=['POST'])
-def chat():
-    try:
-        data = request.json
-        user_message = data.get('message', '')
-        
-        if not user_session_state["introduced"]:
-            # دستور برای اولین پیام
-            full_prompt = f"شما دستیار هوشمند EcoCycle هستید. حتما در پاسخ خود بگویید: من دستیار هوشمند EcoCycle هستم. پیام کاربر: {user_message}"
-            user_session_state["introduced"] = True
-        else:
-            full_prompt = user_message
-
-        # ارسال درخواست به Mistral
-        response = client.chat.complete(
-            model=MODEL_NAME,
-            messages=[{"role": "user", "content": full_prompt}]
-        )
-        return jsonify({'response': response.choices[0].message.content})
-
-    except Exception as e:
-        return jsonify({'response': f"❌ خطا: {str(e)}"}), 500
-
-
 @app.route('/analyze', methods=['POST'])
 def analyze():
+    if 'file' not in request.files:
+        return jsonify({"error": "چیزی آپلود نشد"}), 400
+    
+    file = request.files['file']
+    if file.filename == '':
+        return jsonify({"error": "چیزی آپلود نشد"}), 400
+
     try:
-        action = request.form.get('action')
-        image_file = request.files.get('image')
-
-        if not image_file:
-            return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
-
-        # پردازش تصویر
-        img = Image.open(image_file.stream)
-        img.thumbnail((1024, 1024)) # ریسایز برای سرعت و جلوگیری از خطا
-        img_io = io.BytesIO()
-        img.save(img_io, 'JPEG')
-        img_bytes = img_io.getvalue()
+        # تبدیل تصویر به base64
+        base64_image = encode_image_to_base64(file)
         
-        # تبدیل به Base64 برای ارسال به Mistral
-        base64_image = base64.b64encode(img_bytes).decode('utf-8')
-
-        if action == 'analyze':
-            prompt = (
-                "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع، کامل و مفید پاسخ دهید:\n"
-                "1- این شئ چیست؟\n"
-                "2- کاربرد آن چیست؟\n"
-                "3- از چه موادی تشکیل شده است؟\n"
-                "4- چگونه بازیافت می‌شود؟"
-            )
-            
-            response = client.chat.complete(
-                model=MODEL_NAME,
-                messages=[
+        # ایجاد پیام برای مدل (ترکیب متن و تصویر)
+        messages = [
+            {
+                "role": "user",
+                "content": [
                     {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt},
-                            {"type": "image_url", "image_url": f"data:image/jpeg;base64,{base64_image}"},
-                        ],
+                        "type": "text",
+                        "text": (
+                            "لطفاً این تصویر را تحلیل کن و به سوالات زیر پاسخ بده. "
+                            "پاسخ‌ها باید دقیقاً به زبان فارسی باشند.\n\n"
+                            "1. این شیء چیست؟\n"
+                            "2. وضعیت سلامت/نظافت آن چگونه است؟\n"
+                            "3. آیا قابل بازیافت است؟\n"
+                            "4. میزان کربن تقریبی حاصل از تخریب آن چقدر است؟ (با فرمت: میزان کربن حاصل= [مقدار])"
+                        )
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": f"data:image/jpeg;base64,{base64_image}"
                     }
                 ]
-            )
-            return jsonify({'analysis': response.choices[0].message.content})
+            }
+        ]
 
-        elif action == 'carbon':
-            prompt = "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید: میزان کربن حاصل= [مقدار]"
-            
-            response = client.chat.complete(
-                model=MODEL_NAME,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": [
-                            {"type": "text", "text": prompt},
-                            {"type": "image_url", "image_url": f"data:image/jpeg;base64,{base64_image}"},
-                        ],
-                    }
-                ]
-            )
-            return jsonify({'result': response.choices[0].message.content})
+        # فراخوانی API Mistral
+        chat_response = client.chat.complete(
+            model=MODEL_NAME,
+            messages=messages
+        )
 
-        else:
-            return jsonify({'result': 'عملیات نامعتبر است.'}), 400
+        # استخراج متن پاسخ
+        answer = chat_response.choices[0].message.content
+        
+        # اگر پاسخ خالی بود
+        if not answer:
+            return jsonify({"error": "خطا در تحلیل تصویر"}), 500
+
+        return jsonify({"answer": answer})
 
     except Exception as e:
-        if not request.files.get('image'):
-             return jsonify({'result': 'چیزی آپلود نشد'}), 200
-        return jsonify({'result': f"❌ خطا: {str(e)}"}), 500
+        print(f"Error: {str(e)}")
+        return jsonify({"error": f"خطای سیستم: {str(e)}"}), 500
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000)
+    app.run(debug=True)
