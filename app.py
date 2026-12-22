@@ -3,8 +3,7 @@ import base64
 import io
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
-from mistralai.client import Mistral
-
+from mistralai import Mistral
 try:
     # روش استاندارد نسخه جدید
     from mistralai import Mistral

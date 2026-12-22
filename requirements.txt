@@ -1,4 +1,4 @@
-mistralai==1.5.2
 flask
 gunicorn
 pillow
+mistralai>=2.0.0
