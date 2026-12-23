@@ -47,7 +47,7 @@ def chat():
     except Exception as e:
         error_msg = str(e)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'response': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
+            return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
