@@ -343,11 +343,7 @@ async function prepareImageForAnalysis(source) {
 async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
-    const actionName = actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ';
-    appendHistory(`در حال ${actionName}...`);
-
-    const formData = new FormData();
-    formData.append('action', actionType);
+    appendHistory(`در حال ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'}...`);
 
     try {
       let imageBlob = null;
@@ -366,29 +362,23 @@ async function sendAnalysisRequest(actionType) {
         return;
       }
 
-      // --- بخش اصلاح شده ---
-      // به جای ارسال مستقیم Blob، اول حجم رو چک می‌کنیم برای دیباگ
-      console.log("Blob size to send:", imageBlob.size, "bytes");
-      
-      formData.append('image', imageBlob, 'image.jpg');
-
-      const res = await fetch('/analyze', {
+      // --- استراتژی جدید: ارسال بدون FormData برای دور زدن خطای پروتکل ---
+      // ما عکس رو به تنهایی می‌فرستیم و پارامتر action رو در URL می‌گذاریم
+      const res = await fetch(`/analyze?action=${actionType}`, {
         method: 'POST',
-        // نکته مهم: هرگز Header 'Content-Type' رو اینجا دستی ننویس! 
-        // خودِ مرورگر با دیدن FormData، مقدار Boundary رو خودش درست می‌سازه.
-        body: formData
+        headers: {
+          'Content-Type': 'image/jpeg' // مستقیماً می‌گیم داریم عکس می‌فرستیم
+        },
+        body: imageBlob // فقط خودِ فایل، بدون بسته‌بندی اضافی FormData
       });
-      // ---------------------
+      // ---------------------------------------------------------------
 
-      if (!res.ok) {
-        const errorText = await res.text();
-        throw new Error(`Server Error: ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`Server Error: ${res.status}`);
 
       const data = await res.json();
 
       if (data.error && (data.error.includes("429") || data.error.includes("RESOURCE_EXHAUSTED"))) {
-        resultDiv.textContent = "سهمیه رایگان گوگل تمام شده است.";
+        resultDiv.textContent = "سهمیه رایگان تمام شده است.";
         appendHistory("خطا: سهمیه گوگل تمام شده است.");
         return;
       }
@@ -399,16 +389,10 @@ async function sendAnalysisRequest(actionType) {
 
     } catch (e) {
       console.error("Analysis request failed:", e);
-      // اگر ارور HTTP2 بود، اینجا می‌فهمیم
-      if (e.message.includes("fetch")) {
-          resultDiv.textContent = "خطای شبکه (حجم فایل احتمالا زیاد است).";
-      } else {
-          resultDiv.textContent = "خطا در ارتباط با سرور.";
-      }
+      resultDiv.textContent = "خطای اتصال (احتمال تداخل پروتکل).";
       appendHistory("خطای اتصال در بخش تحلیل.");
     }
 }
-
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
   $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 

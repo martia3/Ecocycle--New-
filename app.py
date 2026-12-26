@@ -56,15 +56,25 @@ def chat():
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:
+        # تغییر استراتژی: چک کردن هم درخواست FormData و هم درخواست مستقیم فایل
         action = request.form.get('action')
+        
+        # اگر action از URL اومده باشه (روش جدید)
+        if not action:
+            action = request.args.get('action')
+
+        # اولویت اول: فایل از طریق FormData، اولویت دوم: فایل از طریق Body مستقیم
         image_file = request.files.get('image')
+        if not image_file and request.content_length > 0:
+            from io import BytesIO
+            image_file = BytesIO(request.data)
 
         # شرط اول: چک کردن آپلود نشدن تصویر
         if not image_file:
             return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
 
         # باز کردن تصویر با استفاده از Stream برای پایداری بیشتر
-        img = Image.open(image_file.stream)
+        img = Image.open(image_file)
 
         if action == 'analyze':
             # ۴ سوال دقیق شما (بدون تغییر)
@@ -100,7 +110,7 @@ def analyze():
         error_msg = str(e)
         
         # اگر اصلاً فایلی در درخواست نبوده باشد
-        if not request.files.get('image'):
+        if not request.files.get('image') and request.content_length == 0:
              return jsonify({'result': 'چیزی آپلود نشد'}), 200
              
         # مدیریت خطاهای گوگل (بدون تغییر در متن‌های تو)
@@ -109,7 +119,7 @@ def analyze():
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
-            # اصلاح کوچک در نمایش ارور برای اینکه حتماً مقدار ارور چاپ بشه
+            # نمایش ارور برای دیباگ
             return jsonify({'result': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
 
 if __name__ == '__main__':
