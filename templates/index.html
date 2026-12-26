@@ -303,7 +303,6 @@
   };
   
   // --- شروع بخش اصلاح شده تحلیل تصویر ---
-
   async function prepareImageForAnalysis(source) {
     const image = new Image();
     image.src = URL.createObjectURL(source);
@@ -348,12 +347,9 @@
     try {
       let imageBlob = null;
 
-
       if (imageUploader.files[0]) {
         imageBlob = await prepareImageForAnalysis(imageUploader.files[0]);
-      } 
-
-      else if (!previewElem.hidden && previewElem.src) {
+      } else if (!previewElem.hidden && previewElem.src) {
         const response = await fetch(previewElem.src);
         const sourceBlob = await response.blob();
         imageBlob = await prepareImageForAnalysis(sourceBlob);

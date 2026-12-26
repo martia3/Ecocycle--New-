@@ -1,0 +1,9 @@
+Exception: STATUS_ACCESS_VIOLATION at eip=6119F022
+eax=00000000 ebx=000006A5 ecx=6F727000 edx=200D2FB8 esi=000006A6 edi=200A8B30
+ebp=0022C03C esp=0022C038 program=C:\Program Files\Git\usr\bin\mintty.exe, pid 1701, thread main
+cs=001B ds=0023 es=0023 fs=003B gs=0000 ss=0023
+Stack trace:
+Frame     Function  Args
+0022C03C  6119F022 (200D2FB8, 00000000, 0022C0BC, 00000000)
+200D2FB8  0040527B (632F3130, 000018C1, 612C6254, 00000009)
+End of stack trace
