@@ -302,18 +302,22 @@
     appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
   };
   
-  // --- شروع بخش اصلاح شده تحلیل تصویر ---
-  async function prepareImageForAnalysis(source) {
+/**
+ * آماده‌سازی تصویر برای ارسال به سرور
+ * کاهش رزولوشن و کیفیت برای جلوگیری از قطع شدن پروتکل HTTP/2
+ */
+async function prepareImageForAnalysis(source) {
     const image = new Image();
     image.src = URL.createObjectURL(source);
 
     try {
       await new Promise((resolve, reject) => {
         image.onload = resolve;
-        image.onerror = () => reject(new Error("Image load error"));
+        image.onerror = () => reject(new Error("خطا در بارگذاری تصویر"));
       });
 
-      const maxSide = 1024;
+      // کاهش حداکثر ابعاد به 800 پیکسل برای اطمینان از سبک بودن فایل
+      const maxSide = 800; 
       const ratio = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
@@ -323,10 +327,11 @@
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
       return await new Promise((resolve, reject) => {
+        // کاهش کیفیت به 0.5 برای جلوگیری از خطای پروتکل شبکه
         canvas.toBlob(blob => {
           if (blob) resolve(blob);
-          else reject(new Error("Blob creation error"));
-        }, "image/jpeg", 0.8);
+          else reject(new Error("خطا در تبدیل به Blob"));
+        }, "image/jpeg", 0.5); 
       });
     } catch (err) {
       console.error("Preparation error:", err);
@@ -334,12 +339,15 @@
     } finally {
       URL.revokeObjectURL(image.src);
     }
-  }
+}
 
-  async function sendAnalysisRequest(actionType) {
+async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
-    appendHistory(`درخواست ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'} ارسال شد.`);
+    
+    // نمایش وضعیت در تاریخچه چت
+    const actionName = actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ';
+    appendHistory(`در حال ${actionName}...`);
 
     const formData = new FormData();
     formData.append('action', actionType);
@@ -347,10 +355,14 @@
     try {
       let imageBlob = null;
 
+      // اولویت اول: فایلی که مستقیم آپلود شده
       if (imageUploader.files[0]) {
         imageBlob = await prepareImageForAnalysis(imageUploader.files[0]);
-      } else if (!previewElem.hidden && previewElem.src) {
+      } 
+      // اولویت دوم: تصویری که در پیش‌نمایش (Preview) نمایش داده می‌شود
+      else if (!previewElem.hidden && previewElem.src) {
         const response = await fetch(previewElem.src);
+        if (!response.ok) throw new Error("خطا در دریافت تصویر پیش‌نمایش");
         const sourceBlob = await response.blob();
         imageBlob = await prepareImageForAnalysis(sourceBlob);
       }
@@ -367,26 +379,36 @@
         method: 'POST',
         body: formData
       });
-      
+
+      // بررسی وضعیت پاسخ (مثلاً اگر سرور با 500 یا 404 روبرو شد)
+      if (!res.ok) {
+        const errorText = await res.text();
+        throw new Error(`Server Error: ${res.status} - ${errorText}`);
+      }
+
       const data = await res.json();
 
-      if (data.error && data.error.includes("429")) {
-        resultDiv.textContent = "سهمیه رایگان روزانه شما تمام شده است. لطفا فردا دوباره تلاش کنید.";
+      // مدیریت خطای سهمیه گوگل (Rate Limit)
+      if (data.error && (data.error.includes("429") || data.error.includes("RESOURCE_EXHAUSTED"))) {
+        resultDiv.textContent = "سهمیه رایگان گوگل تمام شده است. لطفا فردا دوباره تلاش کنید.";
         appendHistory("خطا: سهمیه گوگل تمام شده است.");
         return;
       }
 
-      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
+      // استخراج متن نتیجه
+      const resultText = data.analysis || data.result || "تحلیل انجام شد اما متنی یافت نشد.";
       resultDiv.textContent = resultText;
       appendHistory("نتیجه تحلیل:\n" + resultText);
 
     } catch (e) {
       console.error("Analysis request failed:", e);
-      resultDiv.textContent = "خطا در ارتباط با سرور.";
+      // اینجا اگر خطای شبکه یا HTTP/2 رخ دهد، وارد این بلاک می‌شود
+      resultDiv.textContent = "خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.";
       appendHistory("خطای اتصال در بخش تحلیل.");
     }
   }
 
+  // اتصال رویدادها به دکمه‌ها
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
   $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
