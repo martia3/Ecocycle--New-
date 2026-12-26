@@ -340,12 +340,9 @@ async function prepareImageForAnalysis(source) {
       URL.revokeObjectURL(image.src);
     }
 }
-
 async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
-    
-    // نمایش وضعیت در تاریخچه چت
     const actionName = actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ';
     appendHistory(`در حال ${actionName}...`);
 
@@ -355,14 +352,10 @@ async function sendAnalysisRequest(actionType) {
     try {
       let imageBlob = null;
 
-      // اولویت اول: فایلی که مستقیم آپلود شده
       if (imageUploader.files[0]) {
         imageBlob = await prepareImageForAnalysis(imageUploader.files[0]);
-      } 
-      // اولویت دوم: تصویری که در پیش‌نمایش (Preview) نمایش داده می‌شود
-      else if (!previewElem.hidden && previewElem.src) {
+      } else if (!previewElem.hidden && previewElem.src) {
         const response = await fetch(previewElem.src);
-        if (!response.ok) throw new Error("خطا در دریافت تصویر پیش‌نمایش");
         const sourceBlob = await response.blob();
         imageBlob = await prepareImageForAnalysis(sourceBlob);
       }
@@ -373,42 +366,49 @@ async function sendAnalysisRequest(actionType) {
         return;
       }
 
+      // --- بخش اصلاح شده ---
+      // به جای ارسال مستقیم Blob، اول حجم رو چک می‌کنیم برای دیباگ
+      console.log("Blob size to send:", imageBlob.size, "bytes");
+      
       formData.append('image', imageBlob, 'image.jpg');
 
       const res = await fetch('/analyze', {
         method: 'POST',
+        // نکته مهم: هرگز Header 'Content-Type' رو اینجا دستی ننویس! 
+        // خودِ مرورگر با دیدن FormData، مقدار Boundary رو خودش درست می‌سازه.
         body: formData
       });
+      // ---------------------
 
-      // بررسی وضعیت پاسخ (مثلاً اگر سرور با 500 یا 404 روبرو شد)
       if (!res.ok) {
         const errorText = await res.text();
-        throw new Error(`Server Error: ${res.status} - ${errorText}`);
+        throw new Error(`Server Error: ${res.status}`);
       }
 
       const data = await res.json();
 
-      // مدیریت خطای سهمیه گوگل (Rate Limit)
       if (data.error && (data.error.includes("429") || data.error.includes("RESOURCE_EXHAUSTED"))) {
-        resultDiv.textContent = "سهمیه رایگان گوگل تمام شده است. لطفا فردا دوباره تلاش کنید.";
+        resultDiv.textContent = "سهمیه رایگان گوگل تمام شده است.";
         appendHistory("خطا: سهمیه گوگل تمام شده است.");
         return;
       }
 
-      // استخراج متن نتیجه
-      const resultText = data.analysis || data.result || "تحلیل انجام شد اما متنی یافت نشد.";
+      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
       resultDiv.textContent = resultText;
       appendHistory("نتیجه تحلیل:\n" + resultText);
 
     } catch (e) {
       console.error("Analysis request failed:", e);
-      // اینجا اگر خطای شبکه یا HTTP/2 رخ دهد، وارد این بلاک می‌شود
-      resultDiv.textContent = "خطا در ارتباط با سرور. لطفاً دوباره تلاش کنید.";
+      // اگر ارور HTTP2 بود، اینجا می‌فهمیم
+      if (e.message.includes("fetch")) {
+          resultDiv.textContent = "خطای شبکه (حجم فایل احتمالا زیاد است).";
+      } else {
+          resultDiv.textContent = "خطا در ارتباط با سرور.";
+      }
       appendHistory("خطای اتصال در بخش تحلیل.");
     }
-  }
+}
 
-  // اتصال رویدادها به دکمه‌ها
   $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
   $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
