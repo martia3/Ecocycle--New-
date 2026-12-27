@@ -461,48 +461,47 @@ async function sendAnalysisRequest(actionType) {
 $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
 $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
-  async function sendChat() {
-    const text = $("chatInput").value.trim();
-    if (!text) return;
-    $("chatInput").value = "";
-    const box = $("chatMessages");
-    const userMsg = document.createElement("div");
-    userMsg.className = "msg user";
-    userMsg.textContent = "کاربر: " + text;
-    box.appendChild(userMsg);
-    box.scrollTop = box.scrollHeight;
-    appendHistory("سوال کاربر: " + text);
+ async function sendMessage() {
+  const input = document.getElementById("chatInput");
+  const msg = input.value.trim();
+  if (!msg) return;
 
-    try {
-      const res = await fetch('/chat', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text })
-      });
-      const data = await res.json();
+  appendChatMsg(msg, "user-msg");
+  input.value = "";
+  addHistory("ارسال پیام به چت: " + msg);
 
-      if (data.error && data.error.includes("429")) {
-        throw new Error("429");
-      }
+  const chatMessages = document.getElementById("chatMessages");
+  const loadingId = "loading-" + Date.now();
 
-      const aiMsg = document.createElement("div");
-      aiMsg.className = "msg ai";
-      aiMsg.textContent = data.response || data.reply || "پاسخی دریافت نشد.";
-      box.appendChild(aiMsg);
-      box.scrollTop = box.scrollHeight;
-      appendHistory("پاسخ هوش مصنوعی: " + aiMsg.textContent);
-    } catch (err) {
-      const aiMsg = document.createElement("div");
-      aiMsg.className = "msg ai";
-      if (err.message === "429") {
-        aiMsg.textContent = "سهمیه رایگان امروز تمام شده است. فردا دوباره امتحان کنید.";
-      } else {
-        aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
-      }
-      box.appendChild(aiMsg);
-      appendHistory("خطا در چت.");
-    }
+  // همان کادر و همان رنگ پیام‌های هوش مصنوعی
+  const loadingMessage = document.createElement("div");
+  loadingMessage.className = "message ai-msg";
+  loadingMessage.id = loadingId;
+  loadingMessage.textContent = "در حال تحلیل...";
+  chatMessages.appendChild(loadingMessage);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+
+  try {
+    const response = await fetch("/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message: msg })
+    });
+
+    const data = await response.json();
+
+    // همان کادر انتظار با جواب هوش مصنوعی جایگزین می‌شود
+    loadingMessage.textContent =
+      data.reply || data.error || "پاسخی دریافت نشد.";
+
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  } catch (error) {
+    console.error("Chat request failed:", error);
+    loadingMessage.textContent = "خطا در ارتباط با سرور هوش مصنوعی.";
   }
+}
 
   $("sendChatBtn").onclick = sendChat;
   $("chatInput").onkeydown = e => { if (e.key === "Enter") sendChat(); };
