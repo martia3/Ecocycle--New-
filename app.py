@@ -1,10 +1,14 @@
 import os
+import base64  # اضافه شد برای جلوگیری از خطای NameError
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
 from google import genai
 from io import BytesIO 
 
 app = Flask(__name__)
+
+# اضافه شد برای رفع مشکل ERR_HTTP2_PROTOCOL_ERROR (اجازه به فایل های حجیم)
+app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024 
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 
@@ -31,28 +35,29 @@ def chat():
         
         # مدیریت معرفی در اولین پیام
         if not user_session_state["introduced"]:
-            # معرفی دقیق با کلمه "بازیافت" + دستور به پاسخ مفید و مستقیم
+            # اصلاح شد: پیام معرفی دقیقاً همان چیزی است که در کلاینت نیاز داری
             intro_instruction = intro_instruction = "(اکوسایکل)EcoCycle هستم!! پاسخ را مفیدوکامل بدون مقدمه چینی های طولانی ارائه دهید و حتما حتما فقط در اولین پیغام خود بگویید من دستیار هوشمند"
-            full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
+            full_prompt = f"{intro_instruction}\n\nکاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
             # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
-                full_prompt = f"فورا و خیلی سریع و مختصر پاسخ بده! : {user_message}"
+            full_prompt = f"فورا و خیلی سریع و مختصر پاسخ بده! : {user_message}"
 
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=full_prompt
         )
-        return jsonify({'response': response.text})
+        # اصلاح شد: کلید خروجی باید 'reply' باشد تا با JS تو (data.reply) هماهنگ باشد
+        return jsonify({'reply': response.text})
 
     except Exception as e:
         error_msg = str(e)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'response': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
+            return jsonify({'reply': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
+            return jsonify({'reply': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
-            return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
+            return jsonify({'reply': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
@@ -74,7 +79,7 @@ def analyze():
 
         if action == 'analyze':
             prompt = (
-                "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع وجامع، کامل و مفید پاسخ دهید:\n"
+                "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع، کامل و مفید پاسخ دهید:\n"
                 "1- این شئ چیست؟\n"
                 "2- کاربرد آن چیست؟\n"
                 "3- از چه موادی تشکیل شده است؟\n"
@@ -88,7 +93,7 @@ def analyze():
 
         elif action == 'carbon':
             prompt = (
-                "بسیار  بسیارسریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
+                "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
                 "میزان کربن حاصل= [مقدار]"
             )
             response = client.models.generate_content(
