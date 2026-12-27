@@ -225,7 +225,7 @@
     topicListContainer.appendChild(card);
   });
 
-  // مدیریت دوربین و عکس (سازگار با همه دوربین‌ها و بدون خطای حجم)
+  // مدیریت دوربین و عکس
   let mediaStream = null;
   let currentZoom = 1;
   const videoElem = $("cameraVideo");
@@ -288,182 +288,190 @@
       return;
     }
     const canvas = document.createElement("canvas");
-    canvas.width = videoElem.videoWidth || 640;
-    canvas.height = videoElem.videoHeight || 480;
+    canvas.width = videoElem.videoWidth || 300;
+    canvas.height = videoElem.videoHeight || 300;
     const ctx = canvas.getContext("2d");
     ctx.drawImage(videoElem, 0, 0, canvas.width, canvas.height);
-    
-    // فشرده‌سازی استاندارد برای جلوگیری از خطای حجم بالا
-    previewElem.src = canvas.toDataURL("image/jpeg", 0.8);
+    previewElem.src = canvas.toDataURL("image/jpeg");
     videoElem.hidden = true;
     previewElem.hidden = false;
     placeholderElem.hidden = true;
     if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
     appendHistory("عکس با موفقیت توسط دوربین ثبت شد.");
   };
-  
-/**
- * آماده‌سازی تصویر برای ارسال به سرور
- * کاهش رزولوشن و کیفیت برای جلوگیری از قطع شدن پروتکل HTTP/2
- */
 async function prepareImageForAnalysis(source) {
-    const image = new Image();
-    image.src = URL.createObjectURL(source);
+  const objectUrl = URL.createObjectURL(source);
+  const image = new Image();
 
-    try {
-      await new Promise((resolve, reject) => {
-        image.onload = resolve;
-        image.onerror = () => reject(new Error("خطا در بارگذاری تصویر"));
-      });
+  try {
+    image.src = objectUrl;
 
-      // کاهش حداکثر ابعاد به 800 پیکسل برای اطمینان از سبک بودن فایل
-      const maxSide = 800; 
-      const ratio = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(new Error("بارگذاری تصویر ناموفق بود"));
+    });
 
-      const context = canvas.getContext("2d");
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const maxSide = 800;
+    const ratio = Math.min(
+      1,
+      maxSide / Math.max(image.naturalWidth, image.naturalHeight)
+    );
 
-      return await new Promise((resolve, reject) => {
-        // کاهش کیفیت به 0.5 برای جلوگیری از خطای پروتکل شبکه
-        canvas.toBlob(blob => {
-          if (blob) resolve(blob);
-          else reject(new Error("خطا در تبدیل به Blob"));
-        }, "image/jpeg", 0.5); 
-      });
-    } catch (err) {
-      console.error("Preparation error:", err);
-      return null;
-    } finally {
-      URL.revokeObjectURL(image.src);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * ratio));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * ratio));
+
+    const context = canvas.getContext("2d");
+    if (!context) {
+      throw new Error("امکان پردازش تصویر در مرورگر وجود ندارد");
     }
-}
-async function sendAnalysisRequest(actionType) {
-    const resultDiv = $("analysisResult");
-    resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
-    
-    const actionName = actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ';
-    appendHistory(`در حال ${actionName}...`);
 
-    try {
-      let sourceFile = null;
-      if (imageUploader.files[0]) {
-        sourceFile = imageUploader.files[0];
-      } else if (!previewElem.hidden && previewElem.src) {
-        const response = await fetch(previewElem.src);
-        if (!response.ok) throw new Error("خطا در دریافت تصویر پیش‌نمایش");
-        sourceFile = await response.blob();
-      }
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
 
-      if (!sourceFile) {
-        resultDiv.textContent = "چیزی آپلود نشد";
-        appendHistory("خطا: تصویری یافت نشد.");
-        return;
-      }
-
-      // فشرده‌سازی و کوچک کردن تصویر برای جلوگیری از خطای HTTP2 Protocol Error در عکس‌های بزرگ
-      const base64Image = await new Promise((resolve, reject) => {
-        const img = new Image();
-        const reader = new FileReader();
-        
-        reader.onload = (e) => {
-          img.src = e.target.result;
-        };
-        reader.onerror = (err) => reject(err);
-        
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          let width = img.width;
-          let height = img.height;
-          
-          // محدود کردن ابعاد حداکثر به 1024 پیکسل برای پایداری کامل شبکه
-          const MAX_DIMENSION = 1024;
-          if (width > height && width > MAX_DIMENSION) {
-            height *= MAX_DIMENSION / width;
-            width = MAX_DIMENSION;
-          } else if (height > MAX_DIMENSION) {
-            width *= MAX_DIMENSION / height;
-            height = MAX_DIMENSION;
-          }
-          
-          canvas.width = width;
-          canvas.height = height;
-          
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-          
-          // خروجی با فرمت JPEG و کیفیت 0.8 برای کاهش حجم پکت
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          const base64String = dataUrl.split(',')[1];
-          resolve(base64String);
-        };
-        
-        reader.readAsDataURL(sourceFile);
-      });
-
-      // ارسال درخواست استاندارد JSON
-      const res = await fetch('/analyze', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
+    const blob = await new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (result) => {
+          if (result) resolve(result);
+          else reject(new Error("تبدیل تصویر ناموفق بود"));
         },
-        body: JSON.stringify({
-          action: actionType,
-          image_base64: base64Image
-        })
-      });
+        "image/jpeg",
+        0.7
+      );
+    });
 
-      if (!res.ok) {
-        const errorData = await res.json().catch(() => ({}));
-        throw new Error(errorData.result || `خطای سرور: ${res.status}`);
-      }
+    return blob;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
-      const data = await res.json();
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
 
-      if (data.error && (data.error.includes("429") || data.error.includes("RESOURCE_EXHAUSTED"))) {
-        resultDiv.textContent = "سهمیه رایگان گوگل تمام شده است.";
-        appendHistory("خطا: سهمیه گوگل تمام شده است.");
+    reader.onload = () => {
+      const dataUrl = reader.result;
+      if (typeof dataUrl !== "string" || !dataUrl.includes(",")) {
+        reject(new Error("خواندن تصویر ناموفق بود"));
         return;
       }
 
-      const resultText = data.analysis || data.result || "تحلیل انجام شد.";
-      resultDiv.textContent = resultText;
-      appendHistory("نتیجه تحلیل:\n" + resultText);
+      resolve(dataUrl.substring(dataUrl.indexOf(",") + 1));
+    };
 
-    } catch (e) {
-      console.error("Analysis request failed:", e);
-      resultDiv.textContent = "خطا در ارتباط با سرور. دوباره تلاش کنید.";
-      appendHistory("خطای اتصال در بخش تحلیل.");
-    }
+    reader.onerror = () => reject(new Error("خواندن فایل تصویر ناموفق بود"));
+    reader.readAsDataURL(blob);
+  });
 }
-  $("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
-  $("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
+
+async function sendAnalysisRequest(actionType) {
+  const resultDiv = $("analysisResult");
+  resultDiv.textContent = "در حال آماده‌سازی تصویر...";
+
+  const actionName =
+    actionType === "carbon" ? "محاسبه کربن" : "تحلیل شیء";
+  appendHistory(`در حال ${actionName}...`);
+
+  try {
+    let sourceFile = imageUploader.files?.[0] || null;
+
+    // اگر فایل از ورودی فایل در دسترس نبود، تصویر پیش‌نمایش را می‌خوانیم.
+    if (!sourceFile && previewElem && !previewElem.hidden && previewElem.src) {
+      const imageResponse = await fetch(previewElem.src);
+
+      if (!imageResponse.ok) {
+        throw new Error(`دریافت تصویر پیش‌نمایش ناموفق بود: ${imageResponse.status}`);
+      }
+
+      sourceFile = await imageResponse.blob();
+    }
+
+    if (!sourceFile) {
+      resultDiv.textContent = "چیزی آپلود نشد";
+      appendHistory("چیزی آپلود نشد");
+      return;
+    }
+
+    const compressedImage = await prepareImageForAnalysis(sourceFile);
+    const base64Image = await blobToBase64(compressedImage);
+
+    resultDiv.textContent = "تصویر ارسال شد؛ در انتظار پاسخ سرور...";
+
+    console.log("Sending /analyze request", {
+      action: actionType,
+      compressedSize: compressedImage.size,
+      imageType: compressedImage.type
+    });
+
+    const response = await fetch("/analyze", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        action: actionType,
+        image_base64: base64Image
+      })
+    });
+
+    const responseText = await response.text();
+    let data = {};
+
+    try {
+      data = responseText ? JSON.parse(responseText) : {};
+    } catch {
+      throw new Error(
+        `سرور پاسخ JSON معتبر نفرستاد (وضعیت ${response.status})`
+      );
+    }
+
+    if (!response.ok) {
+      const serverMessage =
+        data.error || data.result || data.message || `خطای سرور: ${response.status}`;
+      throw new Error(serverMessage);
+    }
+
+    if (data.error) {
+      const errorMessage = String(data.error);
+
+      if (
+        errorMessage.includes("429") ||
+        errorMessage.includes("RESOURCE_EXHAUSTED")
+      ) {
+        throw new Error("سهمیه سرویس هوش مصنوعی تمام شده است؛ بعداً دوباره تلاش کن.");
+      }
+
+      throw new Error(errorMessage);
+    }
+
+    const resultText =
+      data.analysis || data.result || data.reply || "تحلیل انجام شد.";
+
+    resultDiv.textContent = resultText;
+    appendHistory(`نتیجه تحلیل:\n${resultText}`);
+  } catch (error) {
+    console.error("Analysis request failed:", error);
+
+    const message = error?.message || "خطای نامشخص";
+    resultDiv.textContent = `تحلیل انجام نشد: ${message}`;
+    appendHistory(`خطای تحلیل: ${message}`);
+  }
+}
+
+$("analyzeObjBtn").onclick = () => sendAnalysisRequest("analyze");
+$("carbonBtn").onclick = () => sendAnalysisRequest("carbon");
 
   async function sendChat() {
     const text = $("chatInput").value.trim();
     if (!text) return;
     $("chatInput").value = "";
     const box = $("chatMessages");
-    
     const userMsg = document.createElement("div");
     userMsg.className = "msg user";
     userMsg.textContent = "کاربر: " + text;
     box.appendChild(userMsg);
     box.scrollTop = box.scrollHeight;
     appendHistory("سوال کاربر: " + text);
-
-    // ایجاد باکس موقت برای نمایش «در حال تحلیل و ارسال ...»
-    const loadingId = 'loading-' + Date.now();
-    const loadingMsg = document.createElement("div");
-    loadingMsg.id = loadingId;
-    loadingMsg.className = "msg ai";
-    loadingMsg.style.fontStyle = "italic";
-    loadingMsg.style.color = "#4a90e2";
-    loadingMsg.textContent = "🤖 در حال تحلیل و ارسال ...";
-    box.appendChild(loadingMsg);
-    box.scrollTop = box.scrollHeight;
 
     try {
       const res = await fetch('/chat', {
@@ -472,10 +480,6 @@ async function sendAnalysisRequest(actionType) {
         body: JSON.stringify({ message: text })
       });
       const data = await res.json();
-
-      // حذف پیام موقت
-      const loadingElem = document.getElementById(loadingId);
-      if (loadingElem) loadingElem.remove();
 
       if (data.error && data.error.includes("429")) {
         throw new Error("429");
@@ -488,9 +492,6 @@ async function sendAnalysisRequest(actionType) {
       box.scrollTop = box.scrollHeight;
       appendHistory("پاسخ هوش مصنوعی: " + aiMsg.textContent);
     } catch (err) {
-      const loadingElem = document.getElementById(loadingId);
-      if (loadingElem) loadingElem.remove();
-
       const aiMsg = document.createElement("div");
       aiMsg.className = "msg ai";
       if (err.message === "429") {
@@ -499,7 +500,6 @@ async function sendAnalysisRequest(actionType) {
         aiMsg.textContent = "خطا در ارتباط با سرور و هوش مصنوعی.";
       }
       box.appendChild(aiMsg);
-      box.scrollTop = box.scrollHeight;
       appendHistory("خطا در چت.");
     }
   }
@@ -512,15 +512,16 @@ async function sendAnalysisRequest(actionType) {
   if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     recognition = new SpeechRecognition();
-    recognition.lang = 'fa-IR';
+    recognition.lang = 'fa-IR'; // تنظیم روی فارسی
     recognition.interimResults = false;
 
     recognition.onresult = event => {
       const speechToText = event.results[0][0].transcript;
-      $("chatInput").value = speechToText;
+      $("chatInput").value = speechToText; // متن فارسی در کادر قرار می‌گیرد
       $("voiceBar").classList.remove("active");
       appendHistory("تشخیص گفتار صوتی: " + speechToText);
       
+      // ارسال خودکار پیام بعد از تشخیص کامل صدا
       setTimeout(() => {
         sendChat();
       }, 500);
@@ -543,7 +544,7 @@ async function sendAnalysisRequest(actionType) {
     }
     try {
       recognition.start();
-      $("voiceBar").classList.add("active");
+      $("voiceBar").classList.add("active"); // نمایش وضعیت فعال بودن میکروفون
       appendHistory("میکروفون فعال شد و در حال گوش دادن است...");
     } catch (e) { 
       $("voiceBar").classList.remove("active"); 
