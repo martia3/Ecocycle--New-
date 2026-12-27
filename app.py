@@ -2,6 +2,7 @@ import os
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
 from google import genai
+from io import BytesIO 
 
 app = Flask(__name__)
 
@@ -56,28 +57,22 @@ def chat():
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:
-        # تغییر استراتژی: چک کردن هم درخواست FormData و هم درخواست مستقیم فایل
-        action = request.form.get('action')
-        
-        # اگر action از URL اومده باشه (روش جدید)
-        if not action:
-            action = request.args.get('action')
+        # دریافت داده به صورت JSON
+        data = request.get_json()
+        if not data:
+            return jsonify({'result': 'داده‌ای دریافت نشد'}), 400
 
-        # اولویت اول: فایل از طریق FormData، اولویت دوم: فایل از طریق Body مستقیم
-        image_file = request.files.get('image')
-        if not image_file and request.content_length > 0:
-            from io import BytesIO
-            image_file = BytesIO(request.data)
+        action = data.get('action')
+        image_base64 = data.get('image_base64')
 
-        # شرط اول: چک کردن آپلود نشدن تصویر
-        if not image_file:
+        if not image_base64:
             return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
 
-        # باز کردن تصویر با استفاده از Stream برای پایداری بیشتر
-        img = Image.open(image_file)
+        # تبدیل Base64 به تصویر
+        image_data = base64.b64decode(image_base64)
+        img = Image.open(BytesIO(image_data))
 
         if action == 'analyze':
-            # ۴ سوال دقیق شما (بدون تغییر)
             prompt = (
                 "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع وجامع، کامل و مفید پاسخ دهید:\n"
                 "1- این شئ چیست؟\n"
@@ -92,7 +87,6 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            # بخش کربن (بدون تغییر)
             prompt = (
                 "بسیار  بسیارسریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
                 "میزان کربن حاصل= [مقدار]"
@@ -108,19 +102,12 @@ def analyze():
 
     except Exception as e:
         error_msg = str(e)
-        
-        # اگر اصلاً فایلی در درخواست نبوده باشد
-        if not request.files.get('image') and request.content_length == 0:
-             return jsonify({'result': 'چیزی آپلود نشد'}), 200
-             
-        # مدیریت خطاهای گوگل (بدون تغییر در متن‌های تو)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
             return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
             return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
-            # نمایش ارور برای دیباگ
-            return jsonify({'result': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
+            return jsonify({'result': f"❌ خطا: {error_msg}"}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)

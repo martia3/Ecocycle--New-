@@ -343,42 +343,64 @@ async function prepareImageForAnalysis(source) {
 async function sendAnalysisRequest(actionType) {
     const resultDiv = $("analysisResult");
     resultDiv.textContent = "در حال پردازش توسط هوش مصنوعی...";
-    appendHistory(`در حال ${actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ'}...`);
+    
+    const actionName = actionType === 'carbon' ? 'محاسبه کربن' : 'تحلیل شئ';
+    appendHistory(`در حال ${actionName}...`);
 
     try {
-      let imageBlob = null;
+      let base64Image = null;
 
+      // ۱. پیدا کردن منبع تصویر (یا از آپلودر یا از پیش‌نمایش)
+      let sourceFile = null;
       if (imageUploader.files[0]) {
-        imageBlob = await prepareImageForAnalysis(imageUploader.files[0]);
+        sourceFile = imageUploader.files[0];
       } else if (!previewElem.hidden && previewElem.src) {
         const response = await fetch(previewElem.src);
-        const sourceBlob = await response.blob();
-        imageBlob = await prepareImageForAnalysis(sourceBlob);
+        if (!response.ok) throw new Error("خطا در دریافت تصویر پیش‌نمایش");
+        sourceFile = await response.blob();
       }
 
-      if (!imageBlob) {
+      if (!sourceFile) {
         resultDiv.textContent = "چیزی آپلود نشد";
         appendHistory("خطا: تصویری یافت نشد.");
         return;
       }
 
-      // --- استراتژی جدید: ارسال بدون FormData برای دور زدن خطای پروتکل ---
-      // ما عکس رو به تنهایی می‌فرستیم و پارامتر action رو در URL می‌گذاریم
-      const res = await fetch(`/analyze?action=${actionType}`, {
+      // ۲. تبدیل تصویر به Base64 برای دور زدن محدودیت‌های پروتکل HTTP/2
+      base64Image = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          // فقط بخش دیتا رو جدا می‌کنیم (بدون قسمت data:image/jpeg;base64,)
+          const base64String = reader.result.split(',')[1];
+          resolve(base64String);
+        };
+        reader.onerror = () => reject(new Error("خطا در خواندن فایل"));
+        reader.readAsDataURL(sourceFile);
+      });
+
+      // ۳. ارسال به صورت یک درخواست JSON ساده و استاندارد
+      const res = await fetch('/analyze', {
         method: 'POST',
         headers: {
-          'Content-Type': 'image/jpeg' // مستقیماً می‌گیم داریم عکس می‌فرستیم
+          'Content-Type': 'application/json'
         },
-        body: imageBlob // فقط خودِ فایل، بدون بسته‌بندی اضافی FormData
+        body: JSON.stringify({
+          action: actionType,
+          image_base64: base64Image
+        })
       });
-      // ---------------------------------------------------------------
 
-      if (!res.ok) throw new Error(`Server Error: ${res.status}`);
+      // ۴. بررسی پاسخ سرور
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.result || `خطای سرور: ${res.status}`);
+      }
 
       const data = await res.json();
 
+      // مدیریت خطای سهمیه گوگل
       if (data.error && (data.error.includes("429") || data.error.includes("RESOURCE_EXHAUSTED"))) {
-        resultDiv.textContent = "سهمیه رایگان تمام شده است.";
+        resultDiv.textContent = "سهمیه رایگان گوگل تمام شده است.";
         appendHistory("خطا: سهمیه گوگل تمام شده است.");
         return;
       }
@@ -389,7 +411,8 @@ async function sendAnalysisRequest(actionType) {
 
     } catch (e) {
       console.error("Analysis request failed:", e);
-      resultDiv.textContent = "خطای اتصال (احتمال تداخل پروتکل).";
+      // نمایش پیام کاربرپسند در صورت خطا
+      resultDiv.textContent = "خطا در ارتباط با سرور. دوباره تلاش کنید.";
       appendHistory("خطای اتصال در بخش تحلیل.");
     }
 }
