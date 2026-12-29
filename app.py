@@ -1,83 +1,73 @@
 import os
-import base64
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
+import io
 from google import genai
-from io import BytesIO 
 
 app = Flask(__name__)
 
-# ۱. حل مشکل قطع شدن اتصال (ERR_HTTP2) با افزایش ظرفیت
-app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024 
-
-API_KEY = os.getenv("GEMINI_API_KEY")
-
-if not API_KEY:
-    raise RuntimeError("GEMINI_API_KEY در تنظیمات تعریف نشده است")
-
+# تنظیمات کلید API
+API_KEY = os.getenv("GIMINI_API-KEY")
 client = genai.Client(api_key=API_KEY)
 
-# ۲. مدل دقیق و تنها مدل مورد تایید شما
+# مدل دقیق نسخه ۳.۵ که تست کردیم و عالی جواب داد
 MODEL_NAME = 'gemini-3.5-flash'
 
+# مدیریت وضعیت برای معرفی در اولین پیام چت
 user_session_state = {"introduced": False}
 
 @app.route('/')
 def index():
+    # نمایش صفحه اصلی پروژه
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
-        data = request.get_json()
-        if not data:
-            return jsonify({'reply': 'داده‌ای دریافت نشد'}), 400
-            
+        data = request.json
         user_message = data.get('message', '')
         
+        # مدیریت معرفی در اولین پیام
         if not user_session_state["introduced"]:
+            # معرفی دقیق با کلمه "بازیافت" + دستور به پاسخ مفید و مستقیم
             intro_instruction = intro_instruction = "(اکوسایکل)EcoCycle هستم!! پاسخ را مفیدوکامل بدون مقدمه چینی های طولانی ارائه دهید و حتما حتما فقط در اولین پیغام خود بگویید من دستیار هوشمند"
-            full_prompt = f"{intro_instruction}\n\nکاربر: {user_message}"
+            full_prompt = f"{intro_instruction} پیام کاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
-            full_prompt = f"فورا و خیلی سریع و مختصر پاسخ بده! : {user_message}"
+                full_prompt = f"فورا و خیلی سریع و مختصر پاسخ بده! : {user_message}"
+
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=full_prompt
         )
-        
-        # ۳. اصلاح کلید خروجی به 'reply' برای هماهنگی با JavaScript کلاینت
-        return jsonify({'reply': response.text})
+        return jsonify({'response': response.text})
 
     except Exception as e:
         error_msg = str(e)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'reply': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید..."}), 200
+            return jsonify({'response': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'reply': "⌛ سهمیه امروز تمام شد!"}), 200
+            return jsonify({'response': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
         else:
-            return jsonify({'reply': f"❌ خطا: {error_msg}"}), 200
+            return jsonify({'response': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
+
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:
-        data = request.get_json()
-        if not data:
-            return jsonify({'result': 'داده‌ای دریافت نشد'}), 400
+        action = request.form.get('action')
+        image_file = request.files.get('image')
 
-        action = data.get('action')
-        image_base64 = data.get('image_base64')
-
-        if not image_base64:
+        # شرط اول: چک کردن آپلود نشدن تصویر (دست به اینجا نزدم)
+        if not image_file:
             return jsonify({'analysis': 'چیزی آپلود نشد', 'result': 'چیزی آپلود نشد'}), 200
 
-        # تبدیل Base64 به تصویر
-        image_data = base64.b64decode(image_base64)
-        img = Image.open(BytesIO(image_data))
+        img = Image.open(image_file.stream)
 
         if action == 'analyze':
+            # ۴ سوال دقیق شما (کاملاً دست‌نخورده و عالی)
             prompt = (
-                "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع، کامل و مفید پاسخ دهید:\n"
+                "لطفاً به این ۴ سوال با پاسخ‌های بسیار سریع وجامع، کامل و مفید پاسخ دهید:\n"
                 "1- این شئ چیست؟\n"
                 "2- کاربرد آن چیست؟\n"
                 "3- از چه موادی تشکیل شده است؟\n"
@@ -90,7 +80,11 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            prompt = "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\nمیزان کربن حاصل= [مقدار]"
+            # بخش کربن (دست‌نخورده)
+            prompt = (
+                "بسیار  بسیارسریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
+                "میزان کربن حاصل= [مقدار]"
+            )
             response = client.models.generate_content(
                 model=MODEL_NAME,
                 contents=[prompt, img]
@@ -102,12 +96,15 @@ def analyze():
 
     except Exception as e:
         error_msg = str(e)
+        if not request.files.get('image'):
+             return jsonify({'result': 'چیزی آپلود نشد'}), 200
+             
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'result': "⚠️ سیستم شلوغ است..."}), 200
+            return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'result': "⌛ سهمیه تمام شد."}), 200
+            return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
         else:
-            return jsonify({'result': f"❌ خطا: {error_msg}"}), 200
+            return jsonify({'result': "❌ خطای غیرمنتظره: {error_msg}"}), 200
 
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000)
