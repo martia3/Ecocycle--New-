@@ -1,5 +1,5 @@
 import os
-import base64  # اضافه شد برای جلوگیری از خطای NameError
+import base64
 from flask import Flask, request, jsonify, render_template
 from PIL import Image
 from google import genai
@@ -7,62 +7,60 @@ from io import BytesIO
 
 app = Flask(__name__)
 
-# اضافه شد برای رفع مشکل ERR_HTTP2_PROTOCOL_ERROR (اجازه به فایل های حجیم)
-app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024 
+# ۱. حل مشکل قطع شدن اتصال (ERR_HTTP2) با افزایش ظرفیت
+app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024 
 
 API_KEY = os.getenv("GEMINI_API_KEY")
 
 if not API_KEY:
-    raise RuntimeError("GEMINI_API_KEY در تنظیمات Render تعریف نشده است")
+    raise RuntimeError("GEMINI_API_KEY در تنظیمات تعریف نشده است")
 
 client = genai.Client(api_key=API_KEY)
 
+# ۲. مدل دقیق و تنها مدل مورد تایید شما
 MODEL_NAME = 'gemini-3.5-flash'
 
-# مدیریت وضعیت برای معرفی در اولین پیام چت
 user_session_state = {"introduced": False}
 
 @app.route('/')
 def index():
-    # نمایش صفحه اصلی پروژه
     return render_template('index.html')
 
 @app.route('/chat', methods=['POST'])
 def chat():
     try:
-        data = request.json
+        data = request.get_json()
+        if not data:
+            return jsonify({'reply': 'داده‌ای دریافت نشد'}), 400
+            
         user_message = data.get('message', '')
         
-        # مدیریت معرفی در اولین پیام
         if not user_session_state["introduced"]:
-            # اصلاح شد: پیام معرفی دقیقاً همان چیزی است که در کلاینت نیاز داری
             intro_instruction = intro_instruction = "(اکوسایکل)EcoCycle هستم!! پاسخ را مفیدوکامل بدون مقدمه چینی های طولانی ارائه دهید و حتما حتما فقط در اولین پیغام خود بگویید من دستیار هوشمند"
             full_prompt = f"{intro_instruction}\n\nکاربر: {user_message}"
             user_session_state["introduced"] = True
         else:
-            # برای پیام‌های بعدی: تاکید بر پاسخ مفید و مستقیم بدون وقت تلف کردن
             full_prompt = f"فورا و خیلی سریع و مختصر پاسخ بده! : {user_message}"
-
         response = client.models.generate_content(
             model=MODEL_NAME,
             contents=full_prompt
         )
-        # اصلاح شد: کلید خروجی باید 'reply' باشد تا با JS تو (data.reply) هماهنگ باشد
+        
+        # ۳. اصلاح کلید خروجی به 'reply' برای هماهنگی با JavaScript کلاینت
         return jsonify({'reply': response.text})
 
     except Exception as e:
         error_msg = str(e)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'reply': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید و دوباره تلاش کنید..."}), 200
+            return jsonify({'reply': "⚠️ سیستم شلوغ است، لطفاً کمی صبور باشید..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'reply': "⌛ سهمیه امروز تمام شد! لطفاً بعداً امتحان کنید."}), 200
+            return jsonify({'reply': "⌛ سهمیه امروز تمام شد!"}), 200
         else:
-            return jsonify({'reply': f"❌ خطای غیرمنتظره: {error_msg}"}), 200
+            return jsonify({'reply': f"❌ خطا: {error_msg}"}), 200
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
     try:
-        # دریافت داده به صورت JSON
         data = request.get_json()
         if not data:
             return jsonify({'result': 'داده‌ای دریافت نشد'}), 400
@@ -92,10 +90,7 @@ def analyze():
             return jsonify({'analysis': response.text})
 
         elif action == 'carbon':
-            prompt = (
-                "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\n"
-                "میزان کربن حاصل= [مقدار]"
-            )
+            prompt = "بسیار سریع پاسخ دهید. فقط و فقط میزان کربن را با این فرمت بیان کنید:\nمیزان کربن حاصل= [مقدار]"
             response = client.models.generate_content(
                 model=MODEL_NAME,
                 contents=[prompt, img]
@@ -108,9 +103,9 @@ def analyze():
     except Exception as e:
         error_msg = str(e)
         if "503" in error_msg or "UNAVAILABLE" in error_msg:
-            return jsonify({'result': "⚠️ سیستم موقتاً شلوغ است، لطفاً کمی صبور باشید..."}), 200
+            return jsonify({'result': "⚠️ سیستم شلوغ است..."}), 200
         elif "429" in error_msg or "RESOURCE_EXHAUSTED" in error_msg:
-            return jsonify({'result': "⌛ سهمیه تحلیل تصویر امروز به پایان رسیده است."}), 200
+            return jsonify({'result': "⌛ سهمیه تمام شد."}), 200
         else:
             return jsonify({'result': f"❌ خطا: {error_msg}"}), 200
 
